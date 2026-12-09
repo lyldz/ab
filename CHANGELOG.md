@@ -5,6 +5,8 @@
 ## [Unreleased]
 ### Added
 - 5 yeni gelişmiş ayar (Ayarlar > Hedef ve istatistik, gelişmiş): en az ve en çok hatırlatma miktarı, ipucu gösterim sayısı, ağ zaman aşımı ve arka plan hava denetimi sınırı. Varsayılanlar eski sabit değerlerle aynıdır (100 ml, 500 ml, 3, 10 sn, 6 sn); yedek dışa/içe aktarma ve sıfırlama bu ayarları da kapsar. Eski yedekler bozulmadan yüklenir.
+### Fixed
+- Tam uygulama denetimi (`docs/AUDIT_RAPORU.md`): boş `AlarmManager` çökmesi, Ayarlar'da hızlı ardışık değişikliklerin geri alınması, en az/en çok hatırlatma tutarsızlığı, fl oz birim tutarsızlıkları, dar ekranda taşan çip/buton satırları, çift dokunma, güncelleme kurulum hatası, küçük dokunma hedefleri. Bardak diyaloğu iç kaydırması açık kaldı (B-07).
 ### Tests
 - `SettingsAllKeysTest`: her ayar alanı için varsayılan, uç değer, yedek gidiş-dönüşü ve eski davranış korunumu; alan sayısı koruması.
 
