@@ -12,6 +12,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.lyldz.ab.ui.fmtCap
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
@@ -144,6 +151,15 @@ private fun AbContent(
                 tab = 0
             }
         }
+        val snackbar = remember { SnackbarHostState() }
+        val unit = t.settings.unit
+        val capMsg = stringResource(R.string.cap_reached, "%s")
+        LaunchedEffect(vm, unit, capMsg) {
+            vm.capReached.collect { cap ->
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(capMsg.replace("%s", fmtCap(cap, unit)))
+            }
+        }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 if (showProfile) {
@@ -183,6 +199,7 @@ private fun AbContent(
                         )
                     }
                 }
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
             }
             BottomBar(tab) {
                 showProfile = false

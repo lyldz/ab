@@ -60,6 +60,15 @@ interface IntakeDao {
     @Query("UPDATE intake SET ml = :ml, atMs = :atMs WHERE id = :id")
     suspend fun update(id: Long, ml: Int, atMs: Long)
 
+    @Query("SELECT * FROM intake WHERE id = :id")
+    suspend fun byId(id: Long): Intake?
+
+    @Query("SELECT COALESCE(SUM(ml), 0) FROM intake WHERE atMs >= :from AND atMs < :to")
+    suspend fun sumInRange(from: Long, to: Long): Int
+
+    @Query("SELECT goalMl FROM day_goal WHERE day = :day")
+    suspend fun goalFor(day: String): Int?
+
     @Query("DELETE FROM intake WHERE id = :id")
     suspend fun delete(id: Long)
 

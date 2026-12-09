@@ -81,6 +81,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lyldz.ab.R
 import com.lyldz.ab.core.baseGoalMl
+import com.lyldz.ab.core.canAdd
+import androidx.compose.ui.draw.alpha
 import com.lyldz.ab.core.nextPlan
 import com.lyldz.ab.core.paceMl
 import com.lyldz.ab.core.roundTo10
@@ -156,8 +158,10 @@ fun HomeScreen(
         undoBanner = Triple(System.nanoTime(), message, undo)
     }
 
+    // Asıl denetim repository'de; burada yalnızca "Eklendi" geri-al hapını göstermemek ve düğmeyi sönükleştirmek için bakılır.
     fun add(ml: Int) {
         onAdd(ml)
+        if (!canAdd(today.drankMl, ml, today.capMl)) return
         showUndo(context.getString(R.string.added_vol, fmtVol(ml, s.unit)), onUndo)
     }
 
@@ -290,6 +294,7 @@ fun HomeScreen(
                     Row(
                         Modifier.fillMaxWidth().height(54.dp)
                             .shadow(10.dp, pill, ambientColor = AbColors.Aqua1, spotColor = AbColors.Aqua1)
+                            .alpha(if (canAdd(today.drankMl, s.cupMl, today.capMl)) 1f else 0.45f)
                             .clip(pill).background(Brush.horizontalGradient(listOf(AbColors.Aqua1, AbColors.Aqua2))),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

@@ -51,12 +51,12 @@ class AbTileService : TileService() {
                 return@launch
             }
             val ml = today.settings.cupMl
-            app.addWater(ml, SOURCE_TILE)
+            val id = app.addWater(ml, SOURCE_TILE)
             val updated = runCatching { app.repo.todayNow() }.getOrNull()
             withContext(Dispatchers.Main) {
                 val lctx = AppLocale.wrapContext(applicationContext)
                 updated?.let(::render)
-                if (today.settings.tileToastEnabled) {
+                if (id > 0L && today.settings.tileToastEnabled) {
                     Toast.makeText(
                         applicationContext,
                         lctx.getString(R.string.added_vol, fmtVol(ml, today.settings.unit)),

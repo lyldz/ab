@@ -166,4 +166,20 @@ class HydrationTest {
         assertEquals(420, p.nextAtMin)
     }
 
+    @Test fun dailyCapIsDoubleGoalButAtMost8000() {
+        assertEquals(3000, dailyCapMl(1500))
+        assertEquals(4000, dailyCapMl(2000))
+        assertEquals(8000, dailyCapMl(4000)) // tam 2x = 8000
+        assertEquals(8000, dailyCapMl(4001)) // 2x > 8000: tavan 8000
+        assertEquals(8000, dailyCapMl(8000))
+        assertEquals(0, dailyCapMl(-100))
+    }
+
+    @Test fun canAddBoundary() {
+        assertEquals(true, canAdd(3750, 250, 4000)) // tam sınır serbest
+        assertEquals(false, canAdd(3750, 251, 4000)) // 1 ml üstü reddedilir
+        assertEquals(true, canAdd(0, 4000, 4000))
+        assertEquals(false, canAdd(4000, 1, 4000))
+        assertEquals(false, canAdd(7999, 2, 8000))
+    }
 }
