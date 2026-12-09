@@ -242,7 +242,7 @@
     <string name="onb_sum_hot">Extra water is added automatically on hot days.</string>
     <string name="onb_sum_foot">You can change your goal and glass size any time in Settings.</string>
     <string name="onb_welcome_title">Start tracking water with Āb</string>
-    <string name="set_motion">Water moves with your phone\'s tilt and motion</string>
+    <string name="set_motion">Fill sloshing</string>
     <string name="about_version">Version %1$s · %2$s</string>
     <string name="hint_long_press">Hold to pick any amount</string>
     <string name="settings_autosave">Changes are saved automatically.</string>
@@ -339,7 +339,7 @@
     <string name="desc_theme">Choose system, light, or dark appearance.</string>
     <string name="desc_language">Switch app language immediately without changing device settings.</string>
     <string name="desc_unit">Display volumes in milliliters (ml) or fluid ounces (fl oz).</string>
-    <string name="desc_motion">Animates a gentle fill ripple in the orb whenever you add water.</string>
+    <string name="desc_motion">Brief sloshing in the orb when you add water.</string>
     <string name="set_water_wave">Continuous water waves</string>
     <string name="desc_water_wave">Animates calm waves inside the orb; turn off for reduced motion.</string>
     <string name="set_overflow_effect">Goal overflow effect</string>

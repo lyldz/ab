@@ -242,7 +242,7 @@
     <string name="onb_sum_hot">Sıcak günlerde otomatik su eklenir.</string>
     <string name="onb_sum_foot">Hedefini ve bardak boyutunu istediğin zaman Ayarlar\'dan değiştirebilirsin.</string>
     <string name="onb_welcome_title">Āb ile su takibine başla</string>
-    <string name="set_motion">Su, telefonun eğimine ve hareketine göre oynasın</string>
+    <string name="set_motion">Dolum çalkantısı</string>
     <string name="about_version">Sürüm %1$s · %2$s</string>
     <string name="hint_long_press">Basılı tut: istediğin miktarı seç</string>
     <string name="settings_autosave">Değişiklikler otomatik kaydedilir.</string>
@@ -339,7 +339,7 @@
     <string name="desc_theme">Sistem, açık veya koyu tema görünümünü seç.</string>
     <string name="desc_language">Cihaz dilini değiştirmeden uygulama dilini anında değiştir.</string>
     <string name="desc_unit">Hacimleri mililitre (ml) veya sıvı ons (fl oz) olarak göster.</string>
-    <string name="desc_motion">Su eklendiğinde küre içinde kısa dolum dalgalanması oluşturur.</string>
+    <string name="desc_motion">Su eklenince kısa dalgalanma.</string>
     <string name="set_water_wave">Sürekli su dalgası</string>
     <string name="desc_water_wave">Küre içindeki sakin dalga animasyonunu açar/kapatır.</string>
     <string name="set_overflow_effect">Hedef aşımı taşma efekti</string>

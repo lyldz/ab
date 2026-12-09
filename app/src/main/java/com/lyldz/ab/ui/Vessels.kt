@@ -74,7 +74,9 @@ fun WaterOrb(
     // Sistem "animasyon ölçeği" kapalıyken (pil tasarrufu, geliştirici seçeneği) Compose'un animate*
     // API'leri durur; gösterge canlı kalsın diye kare saatine bağlı kendi animasyonumuzu kullanıyoruz.
     val level by rememberSmoothed(fraction.coerceIn(0f, 1f))
-    val overflow by rememberSmoothed(if (showOverflow) ((fraction - 1f) / 0.5f).coerceIn(0f, 1f) else 0f)
+    val overflow by rememberSmoothed(overflowTarget(showOverflow, fraction))
+    // dalga genliği: kapatınca yumuşakça 0'a iner (düz, durgun yüzey), açınca geri gelir
+    val waveGain by rememberSmoothed(waveAmplitudeTarget(waveAnimation))
     val phaseA by rememberPhase(4600, enabled = waveAnimation)
     val phaseB by rememberPhase(6400, reverse = true, enabled = waveAnimation)
     val ripple by rememberFillRipple(fraction, enabled = motion)
@@ -111,7 +113,7 @@ fun WaterOrb(
             outer, c,
         )
         // hedef aşıldığında kabın kenarından dışarı taşan dalgalı su halkası ve damlacıklar
-        if (ov > 0.01f) {
+        if (shouldDrawOverflow(showOverflow, ov)) {
             val maxSpill = (outer - ring) * (0.42f + 0.48f * ov)
             val spillPath = Path().apply {
                 val steps = 72
@@ -256,7 +258,7 @@ fun WaterOrb(
                         x += 3f
                     }
                 }
-                val k = 1f + 0.85f * ripple // su eklenince kısa, sakin dolum dalgalanması
+                val k = waveGain * (1f + 0.85f * ripple) // su eklenince kısa, sakin dolum dalgalanması
                 val gradTop = (sy - 12.dp.toPx()).coerceAtLeast(top)
                 val gradBottom = (bottom + inner * 0.25f).coerceAtLeast(gradTop + 1f)
                 val backBrush = Brush.verticalGradient(
@@ -312,7 +314,7 @@ fun WaterOrb(
     }
 }
 
-/** Su eklendiğinde (~1,4 sn) sönümlenen zarif dolum dalgalanması; ivmeölçer kullanmaz. */
+/** Su eklendiğinde (~1,4 sn) sönümlenen zarif dolum çalkantısı ("Dolum çalkantısı" ayarı); telefonun eğimine/ivmeölçere bağlı değildir. */
 @Composable
 private fun rememberFillRipple(fraction: Float, enabled: Boolean): State<Float> {
     val ripple = remember { mutableFloatStateOf(0f) }
