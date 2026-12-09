@@ -3,6 +3,8 @@
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
 ## [Unreleased]
+### Changed
+- Ayarlar ekranı 5 gruba yeniden düzenlendi (#73): **Hedef ve gün düzeni** (Profil ve hedef kısayolu, kalkış/yatış, bugünkü üst sınır bilgisi, katlanır Gelişmiş), **Bildirimler**, **Bardak ve kısayollar**, **Görünüm ve su efektleri**, katlanır **Veri ve uygulama**. Yalnız yerleşim ve başlıklar değişti; ayar alanları, varsayılanlar ve yedek biçimi aynı.
 ### Added
 - Günlük toplam suya üst sınır (#72): sınır = min(o günün hedefi × 2, 8000 ml). Sınıra ulaşınca ekleme tamamen engellenir ve "Günlük sınıra ulaştın (X L)" uyarısı çıkar (kısmi ekleme yok). Ana ekran, geçmiş (o günün hedefiyle), widget, Hızlı Ayarlar kutucuğu, bildirim aksiyonu ve kayıt düzenleme aynı tek denetimden geçer; sınırdayken ana ekle düğmesi sönük görünür.
 - 5 yeni gelişmiş ayar (Ayarlar > Hedef ve istatistik, gelişmiş): en az ve en çok hatırlatma miktarı, ipucu gösterim sayısı, ağ zaman aşımı ve arka plan hava denetimi sınırı. Varsayılanlar eski sabit değerlerle aynıdır (100 ml, 500 ml, 3, 10 sn, 6 sn); yedek dışa/içe aktarma ve sıfırlama bu ayarları da kapsar. Eski yedekler bozulmadan yüklenir.
@@ -12,6 +14,7 @@
 ### Tests
 - `HydrationTest` / `AbRepositoryTest`: üst sınır hesabı (2×hedef > 8000 durumu, sınırın tam üstü/altı), sınırda ekleme reddi, geçmiş gün, düzenlemeyle aşma reddi.
 - `WaterEffectsTest`: dalga genliği ve taşma çizim mantığı.
+- `AuditSmokeTest`: yeni ayar grupları, katlanır Gelişmiş/Veri ve uygulama ve Profil kısayolu.
 - `SettingsAllKeysTest`: her ayar alanı için varsayılan, uç değer, yedek gidiş-dönüşü ve eski davranış korunumu; alan sayısı koruması.
 
 ## [0.3.11] - 2026-11-25 · Testi

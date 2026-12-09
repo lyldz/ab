@@ -69,9 +69,8 @@ import java.util.Locale
 private const val SETTINGS_LAST_END_MIN = 23 * 60 + 30
 
 /**
- * Uygulama ayarları (6 kategori): Gün düzeni ve hatırlatmalar, Bardak & Widget, Görünüm ve etkileşim,
- * katlanabilir Hedef ve istatistik gelişmiş ayarları, katlanabilir Veri/Yedekleme/Sıfırlama,
- * katlanabilir Uygulama ve hakkında.
+ * Uygulama ayarları (5 grup): Hedef ve gün düzeni (katlanır Gelişmiş), Bildirimler, Bardak ve kısayollar,
+ * Görünüm ve su efektleri, Veri ve uygulama (katlanır). Profil ayrı ekrandır (onOpenProfile).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -79,6 +78,9 @@ fun SettingsScreen(
     s: Settings,
     onSave: (Settings) -> Unit,
     onReset: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    /** Bugünün günlük üst sınırı (ml); salt okuma bilgi satırı. null ise gösterilmez. */
+    capMl: Int? = null,
     onBack: () -> Unit,
 ) {
     var themeMode by rememberSaveable { mutableIntStateOf(s.themeMode) }
@@ -236,8 +238,20 @@ fun SettingsScreen(
     ) {
         Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineLarge)
 
-        // 1. Gün Düzeni ve Hatırlatmalar
-        SettingsGroup(stringResource(R.string.grp_day_reminders)) {
+        // 1. Hedef ve Gün Düzeni
+        SettingsGroup(stringResource(R.string.grp_goal_day)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onOpenProfile),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.grp_profile_goal), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.desc_profile_shortcut), style = MaterialTheme.typography.bodySmall, color = Ab.muted)
+                }
+                Text("\u203A", style = MaterialTheme.typography.titleLarge, color = Ab.muted)
+            }
+            HorizontalDivider(color = Ab.line)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TimeCard(stringResource(R.string.onb_from), start, Modifier.weight(1f)) { timeDialog = 0 }
                 TimeCard(stringResource(R.string.onb_to), (end + stopBeforeBedMin) % 1440, Modifier.weight(1f)) { timeDialog = 1 }
@@ -247,6 +261,81 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = Ab.muted,
             )
+            if (capMl != null) {
+                SettingLabel(
+                    stringResource(R.string.set_today_cap, fmtCap(capMl, unit)),
+                    stringResource(R.string.desc_today_cap),
+                )
+            }
+            InlineCollapsible(title = stringResource(R.string.grp_advanced_inline)) {
+            SettingStepper(
+                label = stringResource(R.string.set_ml_per_kg),
+                description = stringResource(R.string.desc_ml_per_kg),
+                value = "$mlPerKg ml/kg",
+                onMinus = { mlPerKg = (mlPerKg - 1).coerceIn(15, 50) },
+                onPlus = { mlPerKg = (mlPerKg + 1).coerceIn(15, 50) },
+            )
+            SettingStepper(
+                label = stringResource(R.string.set_min_goal),
+                description = stringResource(R.string.desc_min_goal),
+                value = fmtVol(minGoalMl, unit),
+                onMinus = { minGoalMl = (minGoalMl - 100).coerceIn(500, 3000) },
+                onPlus = { minGoalMl = (minGoalMl + 100).coerceIn(500, 3000) },
+            )
+            SettingStepper(
+                label = stringResource(R.string.set_goal_warn_threshold),
+                description = stringResource(R.string.desc_goal_warn_threshold),
+                value = fmtVol(goalWarnMl, unit),
+                onMinus = { goalWarnMl = (goalWarnMl - 250).coerceIn(2000, 8000) },
+                onPlus = { goalWarnMl = (goalWarnMl + 250).coerceIn(2000, 8000) },
+            )
+            SettingStepper(
+                label = stringResource(R.string.set_pace_tolerance),
+                description = stringResource(R.string.desc_pace_tolerance),
+                value = fmtVol(paceToleranceMl, unit),
+                onMinus = { paceToleranceMl = (paceToleranceMl - 10).coerceIn(0, 500) },
+                onPlus = { paceToleranceMl = (paceToleranceMl + 10).coerceIn(0, 500) },
+            )
+            HorizontalDivider(color = Ab.line)
+            SettingLabel(stringResource(R.string.set_default_stats_days), stringResource(R.string.desc_default_stats_days))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterChip(selected = defaultStatsDays == 7, onClick = { defaultStatsDays = 7 }, label = { Text(stringResource(R.string.stats_week)) })
+                FilterChip(selected = defaultStatsDays == 30, onClick = { defaultStatsDays = 30 }, label = { Text(stringResource(R.string.stats_month)) })
+            }
+            SettingStepper(
+                label = stringResource(R.string.set_history_days),
+                description = stringResource(R.string.desc_history_days),
+                value = stringResource(R.string.days_fmt, historyDays),
+                onMinus = { historyDays = (historyDays - 5).coerceIn(7, 365) },
+                onPlus = { historyDays = (historyDays + 5).coerceIn(7, 365) },
+            )
+            SettingStepper(
+                label = stringResource(R.string.set_streak_window),
+                description = stringResource(R.string.desc_streak_window),
+                value = stringResource(R.string.days_fmt, streakWindowDays),
+                onMinus = { streakWindowDays = (streakWindowDays - 15).coerceIn(30, 365) },
+                onPlus = { streakWindowDays = (streakWindowDays + 15).coerceIn(30, 365) },
+            )
+            }
+        }
+
+        // 2. Bildirimler
+        SettingsGroup(stringResource(R.string.grp_notifications)) {
+            SwitchRow(stringResource(R.string.set_reminders), remindersEnabled, stringResource(R.string.desc_reminders)) {
+                remindersEnabled = it
+            }
+            SwitchRow(stringResource(R.string.set_custom_interval), customIntervalEnabled, stringResource(R.string.desc_custom_interval)) {
+                customIntervalEnabled = it
+            }
+            if (customIntervalEnabled) {
+                SettingStepper(
+                    label = stringResource(R.string.set_custom_interval_val),
+                    description = stringResource(R.string.desc_custom_interval_val),
+                    value = stringResource(R.string.minutes_fmt, customIntervalMin),
+                    onMinus = { customIntervalMin = (customIntervalMin - 5).coerceIn(15, 240) },
+                    onPlus = { customIntervalMin = (customIntervalMin + 5).coerceIn(15, 240) },
+                )
+            }
             SettingStepper(
                 label = stringResource(R.string.set_stop_before_bed),
                 description = stringResource(R.string.desc_stop_before_bed),
@@ -265,9 +354,6 @@ fun SettingsScreen(
                 },
             )
             HorizontalDivider(color = Ab.line)
-            SwitchRow(stringResource(R.string.set_reminders), remindersEnabled, stringResource(R.string.desc_reminders)) {
-                remindersEnabled = it
-            }
             SwitchRow(stringResource(R.string.set_status_notif), statusNotificationEnabled, stringResource(R.string.desc_status_notif)) {
                 statusNotificationEnabled = it
             }
@@ -277,18 +363,6 @@ fun SettingsScreen(
             SwitchRow(stringResource(R.string.set_exact_alarm), preferExactAlarm, stringResource(R.string.desc_exact_alarm)) {
                 preferExactAlarm = it
             }
-            SwitchRow(stringResource(R.string.set_custom_interval), customIntervalEnabled, stringResource(R.string.desc_custom_interval)) {
-                customIntervalEnabled = it
-            }
-            if (customIntervalEnabled) {
-                SettingStepper(
-                    label = stringResource(R.string.set_custom_interval_val),
-                    description = stringResource(R.string.desc_custom_interval_val),
-                    value = stringResource(R.string.minutes_fmt, customIntervalMin),
-                    onMinus = { customIntervalMin = (customIntervalMin - 5).coerceIn(15, 240) },
-                    onPlus = { customIntervalMin = (customIntervalMin + 5).coerceIn(15, 240) },
-                )
-            }
             SettingStepper(
                 label = stringResource(R.string.set_notif_second_ml),
                 description = stringResource(R.string.desc_notif_second_ml),
@@ -296,12 +370,37 @@ fun SettingsScreen(
                 onMinus = { notifSecondActionMl = (notifSecondActionMl - 50).coerceIn(50, 2000) },
                 onPlus = { notifSecondActionMl = (notifSecondActionMl + 50).coerceIn(50, 2000) },
             )
+            SettingStepper(
+                label = stringResource(R.string.set_min_reminder),
+                description = stringResource(R.string.desc_min_reminder),
+                value = fmtVol(minReminderMl, unit),
+                onMinus = { minReminderMl = (minReminderMl - 50).coerceIn(50, 500) },
+                onPlus = {
+                    val next = (minReminderMl + 50).coerceIn(50, 500)
+                    minReminderMl = next
+                    if (next > maxReminderMl) maxReminderMl = next
+                },
+            )
+            SettingStepper(
+                label = stringResource(R.string.set_max_reminder),
+                description = stringResource(R.string.desc_max_reminder),
+                value = fmtVol(maxReminderMl, unit),
+                onMinus = { maxReminderMl = (maxReminderMl - 50).coerceIn(100, 2000).coerceAtLeast(minReminderMl) },
+                onPlus = { maxReminderMl = (maxReminderMl + 50).coerceIn(100, 2000) },
+            )
+            SettingStepper(
+                label = stringResource(R.string.set_bg_weather_timeout),
+                description = stringResource(R.string.desc_bg_weather_timeout),
+                value = "$backgroundWeatherTimeoutSec s",
+                onMinus = { backgroundWeatherTimeoutSec = (backgroundWeatherTimeoutSec - 1).coerceIn(3, 30) },
+                onPlus = { backgroundWeatherTimeoutSec = (backgroundWeatherTimeoutSec + 1).coerceIn(3, 30) },
+            )
             HorizontalDivider(color = Ab.line)
             PermissionsContent()
         }
 
-        // 2. Bardak, Widget ve Hızlı Ayarlar
-        SettingsGroup(stringResource(R.string.grp_vessels_widget)) {
+        // 3. Bardak ve Kısayollar
+        SettingsGroup(stringResource(R.string.grp_cups_shortcuts)) {
             SettingStepper(
                 label = stringResource(R.string.set_cup),
                 description = stringResource(R.string.desc_cup),
@@ -389,8 +488,8 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Görünüm ve Etkileşim
-        SettingsGroup(stringResource(R.string.grp_look)) {
+        // 4. Görünüm ve Su Efektleri
+        SettingsGroup(stringResource(R.string.grp_look_effects)) {
             SettingLabel(stringResource(R.string.set_theme), stringResource(R.string.desc_theme))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).forEachIndexed { i, label ->
@@ -427,6 +526,7 @@ fun SettingsScreen(
                 }
             }
             HorizontalDivider(color = Ab.line)
+            Text(stringResource(R.string.sub_water_effects), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             SwitchRow(stringResource(R.string.set_motion), motionWater, stringResource(R.string.desc_motion)) {
                 motionWater = it
             }
@@ -436,9 +536,17 @@ fun SettingsScreen(
             SwitchRow(stringResource(R.string.set_overflow_effect), showOverflowEffect, stringResource(R.string.desc_overflow_effect)) {
                 showOverflowEffect = it
             }
+            HorizontalDivider(color = Ab.line)
             SwitchRow(stringResource(R.string.set_show_hints), showHints, stringResource(R.string.desc_show_hints)) {
                 showHints = it
             }
+            SettingStepper(
+                label = stringResource(R.string.set_max_hints),
+                description = stringResource(R.string.desc_max_hints),
+                value = "$maxHints",
+                onMinus = { maxHints = (maxHints - 1).coerceIn(1, 10) },
+                onPlus = { maxHints = (maxHints + 1).coerceIn(1, 10) },
+            )
             SettingStepper(
                 label = stringResource(R.string.set_undo_duration),
                 description = stringResource(R.string.desc_undo_duration),
@@ -448,99 +556,8 @@ fun SettingsScreen(
             )
         }
 
-        // 4. Hedef ve İstatistik Gelişmiş Ayarları (katlanabilir)
-        CollapsibleSettingsGroup(title = stringResource(R.string.grp_advanced)) {
-            SettingStepper(
-                label = stringResource(R.string.set_ml_per_kg),
-                description = stringResource(R.string.desc_ml_per_kg),
-                value = "$mlPerKg ml/kg",
-                onMinus = { mlPerKg = (mlPerKg - 1).coerceIn(15, 50) },
-                onPlus = { mlPerKg = (mlPerKg + 1).coerceIn(15, 50) },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_min_goal),
-                description = stringResource(R.string.desc_min_goal),
-                value = fmtVol(minGoalMl, unit),
-                onMinus = { minGoalMl = (minGoalMl - 100).coerceIn(500, 3000) },
-                onPlus = { minGoalMl = (minGoalMl + 100).coerceIn(500, 3000) },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_goal_warn_threshold),
-                description = stringResource(R.string.desc_goal_warn_threshold),
-                value = fmtVol(goalWarnMl, unit),
-                onMinus = { goalWarnMl = (goalWarnMl - 250).coerceIn(2000, 8000) },
-                onPlus = { goalWarnMl = (goalWarnMl + 250).coerceIn(2000, 8000) },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_pace_tolerance),
-                description = stringResource(R.string.desc_pace_tolerance),
-                value = fmtVol(paceToleranceMl, unit),
-                onMinus = { paceToleranceMl = (paceToleranceMl - 10).coerceIn(0, 500) },
-                onPlus = { paceToleranceMl = (paceToleranceMl + 10).coerceIn(0, 500) },
-            )
-            HorizontalDivider(color = Ab.line)
-            SettingLabel(stringResource(R.string.set_default_stats_days), stringResource(R.string.desc_default_stats_days))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(selected = defaultStatsDays == 7, onClick = { defaultStatsDays = 7 }, label = { Text(stringResource(R.string.stats_week)) })
-                FilterChip(selected = defaultStatsDays == 30, onClick = { defaultStatsDays = 30 }, label = { Text(stringResource(R.string.stats_month)) })
-            }
-            SettingStepper(
-                label = stringResource(R.string.set_history_days),
-                description = stringResource(R.string.desc_history_days),
-                value = stringResource(R.string.days_fmt, historyDays),
-                onMinus = { historyDays = (historyDays - 5).coerceIn(7, 365) },
-                onPlus = { historyDays = (historyDays + 5).coerceIn(7, 365) },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_streak_window),
-                description = stringResource(R.string.desc_streak_window),
-                value = stringResource(R.string.days_fmt, streakWindowDays),
-                onMinus = { streakWindowDays = (streakWindowDays - 15).coerceIn(30, 365) },
-                onPlus = { streakWindowDays = (streakWindowDays + 15).coerceIn(30, 365) },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_min_reminder),
-                description = stringResource(R.string.desc_min_reminder),
-                value = fmtVol(minReminderMl, unit),
-                onMinus = { minReminderMl = (minReminderMl - 50).coerceIn(50, 500) },
-                onPlus = {
-                    val next = (minReminderMl + 50).coerceIn(50, 500)
-                    minReminderMl = next
-                    if (next > maxReminderMl) maxReminderMl = next
-                },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_max_reminder),
-                description = stringResource(R.string.desc_max_reminder),
-                value = fmtVol(maxReminderMl, unit),
-                onMinus = { maxReminderMl = (maxReminderMl - 50).coerceIn(100, 2000).coerceAtLeast(minReminderMl) },
-                onPlus = { maxReminderMl = (maxReminderMl + 50).coerceIn(100, 2000) },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_max_hints),
-                description = stringResource(R.string.desc_max_hints),
-                value = "$maxHints",
-                onMinus = { maxHints = (maxHints - 1).coerceIn(1, 10) },
-                onPlus = { maxHints = (maxHints + 1).coerceIn(1, 10) },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_network_timeout),
-                description = stringResource(R.string.desc_network_timeout),
-                value = "$networkTimeoutSec s",
-                onMinus = { networkTimeoutSec = (networkTimeoutSec - 1).coerceIn(3, 30) },
-                onPlus = { networkTimeoutSec = (networkTimeoutSec + 1).coerceIn(3, 30) },
-            )
-            SettingStepper(
-                label = stringResource(R.string.set_bg_weather_timeout),
-                description = stringResource(R.string.desc_bg_weather_timeout),
-                value = "$backgroundWeatherTimeoutSec s",
-                onMinus = { backgroundWeatherTimeoutSec = (backgroundWeatherTimeoutSec - 1).coerceIn(3, 30) },
-                onPlus = { backgroundWeatherTimeoutSec = (backgroundWeatherTimeoutSec + 1).coerceIn(3, 30) },
-            )
-        }
-
-        // 5. Veri, Yedekleme ve Sıfırlama (katlanabilir)
-        CollapsibleSettingsGroup(title = stringResource(R.string.grp_data)) {
+        // 5. Veri ve Uygulama (katlanabilir)
+        CollapsibleSettingsGroup(title = stringResource(R.string.grp_data_app), badge = versionBadge) {
             BackupSection(onRestored = {
                 restoredFromBackup = true
                 onBack()
@@ -554,10 +571,15 @@ fun SettingsScreen(
             ) {
                 Text(stringResource(R.string.reset_defaults_btn))
             }
-        }
-
-        // 6. Uygulama ve Hakkında (katlanabilir, tekil sürüm etiketi)
-        CollapsibleSettingsGroup(title = stringResource(R.string.grp_app), badge = versionBadge) {
+            HorizontalDivider(color = Ab.line)
+            SettingStepper(
+                label = stringResource(R.string.set_network_timeout),
+                description = stringResource(R.string.desc_network_timeout),
+                value = "$networkTimeoutSec s",
+                onMinus = { networkTimeoutSec = (networkTimeoutSec - 1).coerceIn(3, 30) },
+                onPlus = { networkTimeoutSec = (networkTimeoutSec + 1).coerceIn(3, 30) },
+            )
+            HorizontalDivider(color = Ab.line)
             UpdateSection(showCurrentVersion = false)
             HorizontalDivider(color = Ab.line)
             Text(stringResource(R.string.about_license), style = MaterialTheme.typography.bodySmall, color = Ab.muted)
@@ -700,6 +722,29 @@ private fun CollapsibleSettingsGroup(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
+        }
+    }
+}
+
+/** Grup içinde, varsayılan kapalı, başlık satırına dokununca açılan katlanır bölüm. */
+@Composable
+private fun InlineCollapsible(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var expanded by rememberSaveable(title) { mutableStateOf(false) }
+    val toggleDesc = stringResource(if (expanded) R.string.collapse_section else R.string.expand_section)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HorizontalDivider(color = Ab.line)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .semantics(mergeDescendants = true) { contentDescription = "$title, $toggleDesc" },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(if (expanded) "\u25B4" else "\u25BE", color = Ab.muted, style = MaterialTheme.typography.titleMedium)
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
         }
     }
 }

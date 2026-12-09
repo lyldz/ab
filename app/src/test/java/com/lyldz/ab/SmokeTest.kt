@@ -67,7 +67,7 @@ class SmokeTest {
         tap("History") // alt gezinme: Geçmiş
         waitFor("Today")
         tap("Settings") // alt gezinme: Ayarlar
-        waitFor("Schedule & reminders")
+        waitFor("Goal & daily schedule")
         tap("Today")
         waitFor("TODAY'S TIMELINE")
     }

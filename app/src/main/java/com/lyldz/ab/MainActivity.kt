@@ -195,6 +195,8 @@ private fun AbContent(
                             t.settings,
                             onSave = vm::saveSettings,
                             onReset = vm::resetSettings,
+                            onOpenProfile = { showProfile = true },
+                            capMl = t.capMl,
                             onBack = { tab = 0 },
                         )
                     }

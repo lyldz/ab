@@ -378,4 +378,14 @@
     <string name="reset_defaults_btn">Varsayılanlara sıfırla</string>
     <string name="reset_confirm_title">Tüm ayarlar sıfırlansın mı?</string>
     <string name="reset_confirm_text">Tüm tercihler, aç/kapa anahtarları ve özel ön ayarlar varsayılan değerlerine döner. Su içme geçmişin silinmez.</string>
+    <string name="grp_goal_day">Hedef ve gün düzeni</string>
+    <string name="grp_notifications">Bildirimler</string>
+    <string name="grp_cups_shortcuts">Bardak ve kısayollar</string>
+    <string name="grp_look_effects">Görünüm ve su efektleri</string>
+    <string name="grp_data_app">Veri ve uygulama</string>
+    <string name="grp_advanced_inline">Gelişmiş</string>
+    <string name="sub_water_effects">Su efektleri</string>
+    <string name="desc_profile_shortcut">Kilo, hedef ve hava konumu</string>
+    <string name="set_today_cap">Bugünkü üst sınır: %1$s</string>
+    <string name="desc_today_cap">Günlük su üst sınırı (hedefin iki katı, en çok 8 L). Salt okunur.</string>
 </resources>

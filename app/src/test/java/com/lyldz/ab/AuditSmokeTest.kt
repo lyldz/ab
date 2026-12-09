@@ -14,6 +14,7 @@ import com.lyldz.ab.data.Backup
 import com.lyldz.ab.data.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,10 +86,26 @@ class AuditSmokeTest {
 
         // 7. Ayarlar sekmesi: birim değişimi ve katlanabilir gruplar
         tap("Settings")
-        waitFor("Schedule & reminders")
+        waitFor("Goal & daily schedule")
         tap("fl oz")
-        tap("App & about")
+        // 5 grup: Bildirimler, Bardak, Görünüm ve su efektleri başlıkları görünür
+        waitFor("Notifications")
+        waitFor("Glasses & shortcuts")
+        waitFor("Water effects")
+        // Gelişmiş varsayılan kapalı; dokununca açılır
+        assertTrue(compose.onAllNodesWithText("Minimum automatic goal", substring = true).fetchSemanticsNodes().isEmpty())
+        tap("Advanced")
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText("Minimum automatic goal", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        // Veri ve uygulama katlanır; açılınca güncelleme satırı görünür
+        tap("Data & app")
         waitFor("Check for updates")
+        // Profil kısayolu Profil ekranına gider ve geri dönünce Ayarlar açılır
+        tap("Profile & goal")
+        waitFor("Weight (kg)")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitFor("Goal & daily schedule")
     }
 
     @Test
