@@ -1,0 +1,3 @@
+- Günlük toplam suya üst sınır: sınır min(hedef x 2, 8000 ml), aşan ekleme engellenir
+- Ayarlar ekranı 5 gruba yeniden düzenlendi
+- Su efekti anahtarları artık görünür fark yaratıyor

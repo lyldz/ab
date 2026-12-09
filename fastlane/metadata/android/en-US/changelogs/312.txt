@@ -1,0 +1,3 @@
+- Daily water cap: adding is blocked at min(goal x 2, 8000 ml)
+- Settings screen reorganized into 5 groups
+- Water effect toggles now make a visible difference
