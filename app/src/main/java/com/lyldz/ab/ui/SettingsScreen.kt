@@ -571,7 +571,6 @@ fun SettingsScreen(
             ) {
                 Text(stringResource(R.string.reset_defaults_btn))
             }
-        }
             HorizontalDivider(color = Ab.line)
             SettingStepper(
                 label = stringResource(R.string.set_network_timeout),
