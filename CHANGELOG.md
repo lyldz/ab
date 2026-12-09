@@ -3,6 +3,8 @@
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
 ## [Unreleased]
+
+## [0.3.12] - 2026-12-09
 ### Changed
 - Ayarlar ekranı 5 gruba yeniden düzenlendi (#73): **Hedef ve gün düzeni** (Profil ve hedef kısayolu, kalkış/yatış, bugünkü üst sınır bilgisi, katlanır Gelişmiş), **Bildirimler**, **Bardak ve kısayollar**, **Görünüm ve su efektleri**, katlanır **Veri ve uygulama**. Yalnız yerleşim ve başlıklar değişti; ayar alanları, varsayılanlar ve yedek biçimi aynı.
 ### Added
