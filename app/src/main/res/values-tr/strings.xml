@@ -290,6 +290,7 @@
     <string name="back_desc">Geri</string>
     <string name="backup_filename_prefix">ab-yedek</string>
     <string name="added_vol">%1$s eklendi</string>
+    <string name="cap_reached">Günlük sınıra ulaştın (%1$s)</string>
     <string name="deleted_vol">%1$s silindi</string>
     <string name="onb_goal_vol">Günlük hedef: %1$s</string>
     <string name="weather_today_vol">Bugün: %1$s°C (+%2$s)</string>

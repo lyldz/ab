@@ -4,11 +4,13 @@
 
 ## [Unreleased]
 ### Added
+- Günlük toplam suya üst sınır (#72): sınır = min(o günün hedefi × 2, 8000 ml). Sınıra ulaşınca ekleme tamamen engellenir ve "Günlük sınıra ulaştın (X L)" uyarısı çıkar (kısmi ekleme yok). Ana ekran, geçmiş (o günün hedefiyle), widget, Hızlı Ayarlar kutucuğu, bildirim aksiyonu ve kayıt düzenleme aynı tek denetimden geçer; sınırdayken ana ekle düğmesi sönük görünür.
 - 5 yeni gelişmiş ayar (Ayarlar > Hedef ve istatistik, gelişmiş): en az ve en çok hatırlatma miktarı, ipucu gösterim sayısı, ağ zaman aşımı ve arka plan hava denetimi sınırı. Varsayılanlar eski sabit değerlerle aynıdır (100 ml, 500 ml, 3, 10 sn, 6 sn); yedek dışa/içe aktarma ve sıfırlama bu ayarları da kapsar. Eski yedekler bozulmadan yüklenir.
 ### Fixed
 - Su efekti anahtarları (#71): "Sürekli su dalgası" kapalıyken yüzey artık düz ve durgun (dalga genliği yumuşakça sıfırlanır); "Taşma efekti" kapalıyken halka ve zerrecikler hiç çizilmez; "Dolum çalkantısı" etiketi (eski: telefonun eğimi) gerçek davranışı anlatır.
 - Tam uygulama denetimi (`docs/AUDIT_RAPORU.md`): boş `AlarmManager` çökmesi, Ayarlar'da hızlı ardışık değişikliklerin geri alınması, en az/en çok hatırlatma tutarsızlığı, fl oz birim tutarsızlıkları, dar ekranda taşan çip/buton satırları, çift dokunma, güncelleme kurulum hatası, küçük dokunma hedefleri. Bardak diyaloğu iç kaydırması açık kaldı (B-07).
 ### Tests
+- `HydrationTest` / `AbRepositoryTest`: üst sınır hesabı (2×hedef > 8000 durumu, sınırın tam üstü/altı), sınırda ekleme reddi, geçmiş gün, düzenlemeyle aşma reddi.
 - `WaterEffectsTest`: dalga genliği ve taşma çizim mantığı.
 - `SettingsAllKeysTest`: her ayar alanı için varsayılan, uç değer, yedek gidiş-dönüşü ve eski davranış korunumu; alan sayısı koruması.
 

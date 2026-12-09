@@ -29,6 +29,14 @@ fun isValidCupMl(ml: Int): Boolean = ml in MIN_CUP_ML..MAX_CUP_ML
 
 fun coerceIntakeMl(ml: Int): Int = ml.coerceIn(MIN_INTAKE_ML, MAX_INTAKE_ML)
 
+/** Günlük üst sınır: o günün hedefinin 2 katı, en çok 8000 ml (docs/DECISIONS.md). */
+const val MAX_DAILY_CAP_ML = 8000
+
+fun dailyCapMl(goalMl: Int): Int = minOf(goalMl.coerceAtLeast(0) * 2, MAX_DAILY_CAP_ML)
+
+/** Kısmi ekleme yok: günün toplamı [capMl]'yi aşacaksa false. */
+fun canAdd(drankMl: Int, addMl: Int, capMl: Int): Boolean = drankMl + addMl <= capMl
+
 /** Uyku kalitesi için su içme, yatıştan bu kadar dakika önce biter: pencere = kalkış → yatış − 2 saat. */
 const val STOP_BEFORE_BED_MIN = 120
 

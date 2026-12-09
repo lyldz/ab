@@ -2,7 +2,6 @@ package com.lyldz.ab
 
 import android.app.Application
 import androidx.room.Room
-import com.lyldz.ab.core.isValidIntakeMl
 import com.lyldz.ab.data.AbDb
 import com.lyldz.ab.data.BackupData
 import com.lyldz.ab.data.Intake
@@ -10,12 +9,18 @@ import com.lyldz.ab.data.MIGRATION_1_2
 import com.lyldz.ab.data.MIGRATION_2_3
 import com.lyldz.ab.data.SOURCE_APP
 import com.lyldz.ab.data.AbRepository
+import com.lyldz.ab.data.ADD_OVER_CAP
+import com.lyldz.ab.data.WriteResult
 import com.lyldz.ab.data.SettingsStore
 import com.lyldz.ab.notify.Notifier
 import com.lyldz.ab.notify.Reminders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+import android.widget.Toast
+import com.lyldz.ab.ui.AppLocale
+import com.lyldz.ab.ui.fmtCap
 import java.time.LocalDate
 
 class AbApp : Application() {
@@ -26,19 +31,37 @@ class AbApp : Application() {
     }
     val reminders: Reminders by lazy { Reminders(this, repo) }
 
-    /** Uygulama, bildirim ve widget aynı yolu kullanır: değişiklikten sonra alarmı ve widget'ı tazele, bildirim duruyorsa güncelle. */
-    suspend fun addWater(ml: Int, source: Int = SOURCE_APP) {
-        if (!isValidIntakeMl(ml)) return
-        repo.addIntake(ml, source)
-        afterChange()
+    /**
+     * Uygulama, bildirim, widget ve Tile aynı yolu kullanır: değişiklikten sonra alarmı ve widget'ı tazele,
+     * bildirim duruyorsa güncelle. Günlük üst sınır aşılacaksa kayıt yapılmaz ([ADD_OVER_CAP] döner);
+     * uygulama dışı kaynaklar (widget, Tile, bildirim) için kısa uyarı (Toast) burada gösterilir.
+     */
+    suspend fun addWater(ml: Int, source: Int = SOURCE_APP): Long {
+        val id = repo.addIntake(ml, source)
+        if (id > 0L) {
+            afterChange()
+        } else if (id == ADD_OVER_CAP && source != SOURCE_APP) {
+            toastCapReached(LocalDate.now())
+        }
+        return id
     }
 
-    /** Geçmiş (veya bugünkü) bir güne kayıt ekler; yalnızca bugünse bildirim/alarmı tazeler. */
-    suspend fun addWaterForDay(day: LocalDate, ml: Int, minuteOfDay: Int = 12 * 60, source: Int = SOURCE_APP) {
-        if (!isValidIntakeMl(ml)) return
+    /** Geçmiş (veya bugünkü) bir güne kayıt ekler; yalnızca bugünse bildirim/alarmı tazeler. Dönüş: [AbRepository.addIntakeForDay]. */
+    suspend fun addWaterForDay(day: LocalDate, ml: Int, minuteOfDay: Int = 12 * 60, source: Int = SOURCE_APP): Long {
         val id = repo.addIntakeForDay(day, ml, minuteOfDay, source)
         if (id > 0L && day == LocalDate.now()) {
             afterChange()
+        }
+        return id
+    }
+
+    /** "Günlük sınıra ulaştın (X)" uyarısını, uygulama dışı yüzeylerde (widget, Tile, bildirim) kısa Toast olarak gösterir. */
+    suspend fun toastCapReached(day: LocalDate) {
+        val cap = repo.capMlForDay(day)
+        val unit = repo.settingsNow().unit
+        withContext(Dispatchers.Main) {
+            val lctx = AppLocale.wrapContext(applicationContext)
+            Toast.makeText(applicationContext, lctx.getString(R.string.cap_reached, fmtCap(cap, unit)), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -58,10 +81,10 @@ class AbApp : Application() {
         afterChange()
     }
 
-    suspend fun editEntry(e: Intake, ml: Int, atMs: Long) {
-        if (!isValidIntakeMl(ml)) return
-        repo.updateIntake(e.id, ml, atMs)
-        afterChange()
+    suspend fun editEntry(e: Intake, ml: Int, atMs: Long): WriteResult {
+        val r = repo.updateIntake(e.id, ml, atMs)
+        if (r == WriteResult.OK) afterChange()
+        return r
     }
 
     suspend fun importBackup(d: BackupData): Int {

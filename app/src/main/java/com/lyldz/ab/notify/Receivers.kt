@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.app.RemoteInput
 import com.lyldz.ab.AbApp
+import com.lyldz.ab.data.ADD_OVER_CAP
 import com.lyldz.ab.data.SOURCE_NOTIFICATION
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +41,9 @@ class ReminderReceiver : BroadcastReceiver() {
                         ?.filter(Char::isDigit)?.toString()?.toIntOrNull()
                 async(context) { app ->
                     if (ml != null && ml in 1..5000) {
-                        app.addWater(ml, SOURCE_NOTIFICATION)
+                        if (app.addWater(ml, SOURCE_NOTIFICATION) == ADD_OVER_CAP) {
+                            app.reminders.refreshNotification() // sınırda bildirim takılı kalmasın
+                        }
                     } else {
                         app.reminders.reschedule()
                         app.reminders.refreshNotification()

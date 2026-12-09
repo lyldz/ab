@@ -9,6 +9,10 @@ import com.lyldz.ab.core.msUntilNextMidnight
 import com.lyldz.ab.core.streakDays
 import com.lyldz.ab.core.withMinuteOfDay
 import com.lyldz.ab.data.AbRepository
+import com.lyldz.ab.data.ADD_OVER_CAP
+import com.lyldz.ab.data.WriteResult
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import com.lyldz.ab.data.Intake
 import com.lyldz.ab.data.Settings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -117,14 +121,27 @@ class MainViewModel(private val app: AbApp) : ViewModel() {
         }
     }
 
+    private val _capReached = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+
+    /** Günlük üst sınır nedeniyle reddedilen ekleme/düzenleme: o günün sınırı (ml). Arayüz Snackbar gösterir. */
+    val capReached: SharedFlow<Int> = _capReached
+
+    private suspend fun emitCap(day: LocalDate) {
+        _capReached.emit(app.repo.capMlForDay(day))
+    }
+
     fun add(ml: Int) {
         if (!isValidIntakeMl(ml)) return
-        viewModelScope.launch { app.addWater(ml) }
+        viewModelScope.launch {
+            if (app.addWater(ml) == ADD_OVER_CAP) emitCap(LocalDate.now())
+        }
     }
 
     fun addForDay(day: LocalDate, ml: Int, minuteOfDay: Int = 12 * 60) {
         if (!isValidIntakeMl(ml)) return
-        viewModelScope.launch { app.addWaterForDay(day, ml, minuteOfDay) }
+        viewModelScope.launch {
+            if (app.addWaterForDay(day, ml, minuteOfDay) == ADD_OVER_CAP) emitCap(day)
+        }
     }
 
     fun delete(e: Intake) {
@@ -137,7 +154,12 @@ class MainViewModel(private val app: AbApp) : ViewModel() {
 
     fun edit(e: Intake, ml: Int, minute: Int) {
         if (!isValidIntakeMl(ml)) return
-        viewModelScope.launch { app.editEntry(e, ml, withMinuteOfDay(e.atMs, minute, ZoneId.systemDefault())) }
+        viewModelScope.launch {
+            val atMs = withMinuteOfDay(e.atMs, minute, ZoneId.systemDefault())
+            if (app.editEntry(e, ml, atMs) == WriteResult.OVER_CAP) {
+                emitCap(java.time.Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()).toLocalDate())
+            }
+        }
     }
 
     fun undo() {

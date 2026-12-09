@@ -2,14 +2,26 @@ package com.lyldz.ab.data
 
 import com.lyldz.ab.core.DayStat
 import com.lyldz.ab.core.buildDayStats
+import com.lyldz.ab.core.canAdd
+import com.lyldz.ab.core.dailyCapMl
 import com.lyldz.ab.core.dayBoundsMs
 import com.lyldz.ab.core.isValidIntakeMl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+
+/** [AbRepository.addIntake] geçersiz miktar. */
+const val ADD_INVALID = -1L
+
+/** [AbRepository.addIntake] günlük üst sınırı aşacağı için reddedildi. */
+const val ADD_OVER_CAP = -2L
+
+enum class WriteResult { OK, INVALID, OVER_CAP }
 
 /** Uygulama, widget ve bildirim aksiyonlarının ortak tek veri kapısı. */
 class AbRepository(
@@ -25,9 +37,21 @@ class AbRepository(
         val settings: Settings,
         /** Bugünün kayıtları, en yeniden eskiye. */
         val entries: List<Intake>,
-    )
+    ) {
+        /** Bugünün günlük üst sınırı. */
+        val capMl: Int get() = dailyCapMl(goalMl)
+    }
+
+    private val writeLock = Mutex()
 
     val settings: Flow<Settings> = store.flow
+
+    /** [day] için üst sınır: o günün hedefi (geçmiş günde kayıtlı anlık görüntü, yoksa güncel ayar) × 2, en çok 8000 ml. */
+    suspend fun capMlForDay(day: LocalDate): Int {
+        val goal = dao.goalFor(day.toString())?.takeIf { it > 0 && day != LocalDate.now(zone) }
+            ?: store.flow.first().goalMl(day)
+        return dailyCapMl(goal)
+    }
 
     suspend fun saveSettings(s: Settings) {
         store.save(s)
@@ -65,11 +89,17 @@ class AbRepository(
     /** Widget ve bildirim aksiyonları için tek seferlik güncel durum. */
     suspend fun todayNow(): Today = today().first()
 
-    /** Geçersiz (1..5000 ml dışı) miktarlar reddedilir (-1L döner); geçerli kayıtta günün hedef anlık görüntüsü de güncellenir. */
-    suspend fun addIntake(ml: Int, source: Int = SOURCE_APP, atMs: Long = System.currentTimeMillis()): Long {
-        if (!isValidIntakeMl(ml)) return -1L
-        val id = dao.insert(Intake(atMs = atMs, ml = ml, source = source))
+    /**
+     * Geçersiz (1..5000 ml dışı) miktarlar [ADD_INVALID], günün üst sınırını aşacak eklemeler [ADD_OVER_CAP]
+     * ile reddedilir (kısmi ekleme yok); geçerli kayıtta günün hedef anlık görüntüsü de güncellenir.
+     * Üst sınır kontrolü yalnızca burada yapılır; uygulama, widget, Tile ve bildirim hep bu yoldan geçer.
+     */
+    suspend fun addIntake(ml: Int, source: Int = SOURCE_APP, atMs: Long = System.currentTimeMillis()): Long = writeLock.withLock {
+        if (!isValidIntakeMl(ml)) return@withLock ADD_INVALID
         val entryDay = Instant.ofEpochMilli(atMs).atZone(zone).toLocalDate()
+        val (from, to) = dayBoundsMs(entryDay, zone)
+        if (!canAdd(dao.sumInRange(from, to), ml, capMlForDay(entryDay))) return@withLock ADD_OVER_CAP
+        val id = dao.insert(Intake(atMs = atMs, ml = ml, source = source))
         val today = LocalDate.now(zone)
         val goal = store.flow.first().goalMl(entryDay)
         if (entryDay == today) {
@@ -77,10 +107,10 @@ class AbRepository(
         } else if (goal > 0) {
             dao.insertGoalIfAbsent(DayGoal(entryDay.toString(), goal))
         }
-        return id
+        id
     }
 
-    /** Geçmiş (veya bugünkü) bir güne su kaydı ekler; gelecek günler ve geçersiz miktarlar reddedilir (-1L). */
+    /** Geçmiş (veya bugünkü) bir güne su kaydı ekler; gelecek günler ve geçersiz miktarlar [ADD_INVALID], üst sınırı aşanlar [ADD_OVER_CAP] ile reddedilir. */
     suspend fun addIntakeForDay(
         day: LocalDate,
         ml: Int,
@@ -88,9 +118,9 @@ class AbRepository(
         source: Int = SOURCE_APP,
         nowMs: Long = System.currentTimeMillis(),
     ): Long {
-        if (!isValidIntakeMl(ml)) return -1L
+        if (!isValidIntakeMl(ml)) return ADD_INVALID
         val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
-        if (day.isAfter(today)) return -1L
+        if (day.isAfter(today)) return ADD_INVALID
         val rawMs = day.atStartOfDay(zone).plusMinutes(minuteOfDay.coerceIn(0, 1439).toLong()).toInstant().toEpochMilli()
         val atMs = if (day == today) minOf(rawMs, nowMs) else rawMs
         return addIntake(ml, source, atMs)
@@ -101,9 +131,20 @@ class AbRepository(
     /** Silinen kaydı aynı kimlikle geri koyar (geri al). */
     suspend fun restoreIntake(e: Intake) = dao.insert(e)
 
-    suspend fun updateIntake(id: Long, ml: Int, atMs: Long) {
-        if (!isValidIntakeMl(ml)) return
+    /**
+     * Kaydı düzenler. Düzenleme sonrası günün toplamı üst sınırı aşamaz ([WriteResult.OVER_CAP]);
+     * miktarı azaltmak ya da aynı bırakmak her zaman serbesttir.
+     */
+    suspend fun updateIntake(id: Long, ml: Int, atMs: Long): WriteResult = writeLock.withLock {
+        if (!isValidIntakeMl(ml)) return@withLock WriteResult.INVALID
+        val old = dao.byId(id) ?: return@withLock WriteResult.INVALID
+        val newDay = Instant.ofEpochMilli(atMs).atZone(zone).toLocalDate()
+        val (from, to) = dayBoundsMs(newDay, zone)
+        val othersMl = dao.sumInRange(from, to) - (if (old.atMs in from until to) old.ml else 0)
+        val shrinks = old.atMs in from until to && ml <= old.ml
+        if (!shrinks && !canAdd(othersMl, ml, capMlForDay(newDay))) return@withLock WriteResult.OVER_CAP
         dao.update(id, ml, atMs)
+        WriteResult.OK
     }
 
     suspend fun recordGoal(day: LocalDate, goalMl: Int) {

@@ -173,4 +173,52 @@ class AbRepositoryTest {
         assertEquals(400, stats[0].ml)
         assertEquals(0, stats[1].ml)
     }
+
+    @Test
+    fun addIntakeRejectsWhenOverDailyCapAndAllowsExactCap() = runBlocking {
+        repo.saveSettings(Settings(weightKg = 80, onboarded = true))
+        val cap = repo.todayNow().capMl
+        val (start, _) = dayBoundsMs(LocalDate.now(zone), zone)
+
+        assertTrue(repo.addIntake(cap - 300, atMs = start + 3600_000L) > 0L)
+        assertEquals(ADD_OVER_CAP, repo.addIntake(301, atMs = start + 2 * 3600_000L)) // kısmi ekleme yok
+        assertEquals(cap - 300, repo.todayNow().drankMl)
+        assertTrue(repo.addIntake(300, atMs = start + 3 * 3600_000L) > 0L) // tam sınır
+        assertEquals(cap, repo.todayNow().drankMl)
+        assertEquals(ADD_OVER_CAP, repo.addIntake(1))
+        assertEquals(-1L, repo.addIntake(0)) // geçersiz miktar ayrı kod
+    }
+
+    @Test
+    fun pastDayUsesThatDaysGoalSnapshot() = runBlocking {
+        repo.saveSettings(Settings(weightKg = 80, onboarded = true))
+        val today = LocalDate.now(zone)
+        val yesterday = today.minusDays(1)
+        val nowMs = dayBoundsMs(today, zone).first + 14 * 3600_000L
+        repo.recordGoal(yesterday, 1500) // dünün hedefi 1500 → sınır 3000
+        assertEquals(3000, repo.capMlForDay(yesterday))
+
+        assertTrue(repo.addIntakeForDay(yesterday, 2800, 10 * 60, nowMs = nowMs) > 0L)
+        assertEquals(ADD_OVER_CAP, repo.addIntakeForDay(yesterday, 201, 11 * 60, nowMs = nowMs))
+        assertTrue(repo.addIntakeForDay(yesterday, 200, 12 * 60, nowMs = nowMs) > 0L)
+        // bugünün sınırı dünden bağımsız
+        assertTrue(repo.addIntakeForDay(today, 500, 8 * 60, nowMs = nowMs) > 0L)
+    }
+
+    @Test
+    fun editCannotPushDayOverCapButMayShrink() = runBlocking {
+        repo.saveSettings(Settings(weightKg = 80, onboarded = true))
+        val cap = repo.todayNow().capMl
+        val (start, _) = dayBoundsMs(LocalDate.now(zone), zone)
+        val a = repo.addIntake(cap - 500, atMs = start + 3600_000L)
+        val b = repo.addIntake(500, atMs = start + 2 * 3600_000L)
+        assertTrue(a > 0L && b > 0L)
+
+        assertEquals(WriteResult.OVER_CAP, repo.updateIntake(b, 501, start + 2 * 3600_000L))
+        assertEquals(500, db.intake().byId(b)!!.ml)
+        assertEquals(WriteResult.OK, repo.updateIntake(b, 500, start + 2 * 3600_000L + 60_000L)) // aynı miktar, sadece saat
+        assertEquals(WriteResult.OK, repo.updateIntake(b, 100, start + 2 * 3600_000L))
+        assertEquals(WriteResult.OK, repo.updateIntake(b, 500, start + 2 * 3600_000L)) // tam sınıra geri
+        assertEquals(WriteResult.INVALID, repo.updateIntake(b, 0, start))
+    }
 }
