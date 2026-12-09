@@ -378,4 +378,14 @@
     <string name="reset_defaults_btn">Reset to defaults</string>
     <string name="reset_confirm_title">Reset all settings?</string>
     <string name="reset_confirm_text">All preferences, toggles, and custom presets will return to their defaults. Your logged water history will not be deleted.</string>
+    <string name="grp_goal_day">Goal &amp; daily schedule</string>
+    <string name="grp_notifications">Notifications</string>
+    <string name="grp_cups_shortcuts">Glasses &amp; shortcuts</string>
+    <string name="grp_look_effects">Appearance &amp; water effects</string>
+    <string name="grp_data_app">Data &amp; app</string>
+    <string name="grp_advanced_inline">Advanced</string>
+    <string name="sub_water_effects">Water effects</string>
+    <string name="desc_profile_shortcut">Weight, goal and weather location</string>
+    <string name="set_today_cap">Today\'s limit: %1$s</string>
+    <string name="desc_today_cap">Daily intake cap (twice your goal, at most 8 L). Read-only.</string>
 </resources>
