@@ -93,9 +93,11 @@ class AuditSmokeTest {
         waitFor("Glasses & shortcuts")
         waitFor("Water effects")
         // Gelişmiş varsayılan kapalı; dokununca açılır
-        assertTrue(compose.onAllNodesWithText("Minimum automatic goal").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Minimum automatic goal", substring = true).fetchSemanticsNodes().isEmpty())
         tap("Advanced")
-        waitFor("Minimum automatic goal")
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText("Minimum automatic goal", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         // Veri ve uygulama katlanır; açılınca güncelleme satırı görünür
         tap("Data & app")
         waitFor("Check for updates")
