@@ -12,8 +12,6 @@ fun fmtMl(ml: Int): String = NumberFormat.getIntegerInstance().format(ml)
 
 fun mlToOz(ml: Int): Double = ml / ML_PER_OZ
 
-fun ozToMl(oz: Double): Int = (oz * ML_PER_OZ).roundToInt()
-
 fun unitLabel(unit: Int): String = if (unit == UNIT_OZ) "oz" else "ml"
 
 /** Seçilen birime göre yalnızca sayısal hacim (ml: tam sayı, oz: gerekirse 1 ondalık). */

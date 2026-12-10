@@ -137,15 +137,12 @@ class HydrationTest {
         assertEquals(1000, tempExtraMl(50.0))
     }
 
-    @Test fun intakeValidationAndQuickVessels() {
+    @Test fun intakeValidation() {
         assertEquals(false, isValidIntakeMl(0))
         assertEquals(false, isValidIntakeMl(-100))
         assertEquals(true, isValidIntakeMl(1))
         assertEquals(true, isValidIntakeMl(5000))
         assertEquals(false, isValidIntakeMl(5001))
-        assertEquals(listOf(150, 200, 250, 330, 500), QUICK_VESSEL_ML)
-        assertEquals(1, coerceIntakeMl(-5))
-        assertEquals(5000, coerceIntakeMl(9999))
     }
 
     @Test fun baseIntervalEdgeCases() {

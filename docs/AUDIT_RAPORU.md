@@ -13,11 +13,11 @@
 | Metrik | Denetim Öncesi | Düzeltme Sonrası |
 |---|---:|---:|
 | Toplam etkileşim noktası | 78 | 78 |
-| ✅ Sorunsuz çalışan | 58 | 76 (B-07 bardak diyaloğu hariç) |
+| ✅ Sorunsuz çalışan | 58 | 78 |
 | ❌ Crash / NPE / yakalanmamış istisna riski | 2 (B-01, B-08) | 0 |
 | ⚠️ Veri kaybı / yanlış birim / double-submit / sınır kilidi | 10 (B-02, B-03, B-04, B-06) | 0 |
-| 🎨 Arayüz taşması / kaydırılamayan diyalog / <48dp hedef | 8 (B-05, B-07, B-09) | 1 (B-07, yalnız `CupDialog` iç kaydırma açık) |
-| 🧹 Düşük / Ölü kod / Açık kalan | 2 (B-10, B-11) | Belgeli açık kalan |
+| 🎨 Arayüz taşması / kaydırılamayan diyalog / <48dp hedef | 8 (B-05, B-07, B-09) | 0 |
+| 🧹 Düşük / Ölü kod | 2 (B-10, B-11) | 0 |
 
 ---
 
@@ -35,7 +35,7 @@
 | Veri / DB | `AbRepository`, `AbDb` (v3, `MIGRATION_1_2`, `MIGRATION_2_3`), `IntakeDao`, `SettingsStore` (DataStore, 47 alan), `Backup` (JSON v1) | `app/src/main/java/com/lyldz/ab/data/*.kt` |
 | Ağ / Konum | `WeatherApi` (Open-Meteo), `Updater` (GitHub Releases + SHA-256 + imza), `currentCoarse` (`LocationManager`) | `app/src/main/java/com/lyldz/ab/data/{WeatherApi,Updater,Loc}.kt` |
 | Arka Plan / Sistem | `Reminders`, `Notifier`, `ReminderReceiver`, `SystemEventsReceiver`, `AbTileService`, `AbWidget`, `AbWidgetReceiver`, `AddWaterAction` | `app/src/main/java/com/lyldz/ab/{notify,tile,widget}/*.kt` |
-| Saf Çekirdek | `Hydration.kt`, `Day.kt`, `Stats.kt`, `Version.kt`, `Slosh.kt` (ölü), `Format.kt`, `AppLocale.kt` | `app/src/main/java/com/lyldz/ab/{core,ui}/*.kt` |
+| Saf Çekirdek | `Hydration.kt`, `Day.kt`, `Stats.kt`, `Version.kt`, `Format.kt`, `AppLocale.kt` | `app/src/main/java/com/lyldz/ab/{core,ui}/*.kt` |
 
 ### 2.2 Tüm Etkileşim Noktaları (78 Adet)
 
@@ -99,11 +99,11 @@
 | **B-04** | **YÜKSEK** | `HomeScreen`, `ProfileScreen`, `SettingsScreen` | `fl oz` birimi seçiliyken bazı metinler hâlâ `ml` gösterir (silme geri-al mesajı, zaman çizelgesi sıradaki öneri, `GoalInfoDialog` hareket/sıcaklık/toplam satırları, `ProfileScreen` hedef/hava özeti, `SettingsScreen` min/max hatırlatma). | `fmtVol(..., unit)` yerine eski `fmtMl(...)` + sabit `" ml"` kalmış. | `ui/HomeScreen.kt:389,528,719,726,735`; `ui/ProfileScreen.kt:187,200`; `ui/SettingsScreen.kt:498,505` | Tüm bu gösterimleri `fmtVol(..., unit)` (uygun birim destekli string kaynakları) ile birleştir. |
 | **B-05** | **YÜKSEK** | `OnboardingScreen`, `SettingsScreen`, `BackupSection`, `BatteryTipSection` | 360dp küçük ekranda veya %130–%200 yazı boyutunda çoklu `FilterChip` ve yan yana `OutlinedButton` satırları sağdan taşar veya metin ezilir. | Sarılabilir `FlowRow` yerine sabit yatay `Row` kullanılmış. | `ui/OnboardingScreen.kt:332,370,512`; `ui/SettingsScreen.kt:389,395,414,477`; `ui/BackupSection.kt:79`; `ui/BatteryTipSection.kt:65` | Tüm çoklu çip ve çift aksiyon buton satırlarını `FlowRow(horizontalArrangement = spacedBy(8.dp), verticalArrangement = spacedBy(8.dp))` yap. |
 | **B-06** | **YÜKSEK** | `OnboardingScreen`, `BackupSection`, `HomeScreen` | (1) "Āb'a başla" çift tıklanırsa `finishOnboarding` 2 kez çalışır. (2) Yedek dışa/içe aktarma sürerken butonlar tekrar tetiklenebilir. (3) Sağ bardak ikonu `s.maxHints` yerine sabit `MAX_HINTS = 3` yazar. | Double-submit `busy`/`finishing` koruması yok; sabit `MAX_HINTS` kalmış. | `ui/OnboardingScreen.kt:169`; `ui/BackupSection.kt:52-88`; `ui/HomeScreen.kt:318` | `finishing` / `busy` bayrakları ekle; `HomeScreen.kt:318`'de `s.maxHints.coerceAtLeast(MAX_HINTS)` kullan. |
-| **B-07** | **ORTA** | `CupDialog`, `GoalInfoDialog`, `PastDayAddDialog`, `CityDialog` | Yatay modda, %150+ yazı boyutunda veya klavye açıkken `AlertDialog` içeriği kesilir ve kaydırılamaz. | Diyalog iç `Column`'larında `verticalScroll(rememberScrollState())` yok. | `ui/HomeScreen.kt:635,714`; `ui/HistoryScreen.kt:175`; `ui/SettingsScreen.kt:708` | İç `Column`'lara `Modifier.verticalScroll(rememberScrollState())` eklendi; **`CupDialog` için geri alındı (açık kalan)**: iç kaydırma Robolectric/Compose idle senkronunu kilitliyordu (`AppNotIdleException`). Diğer 3 diyalogda kaydırma duruyor. |
+| **B-07** | **ORTA** | `CupDialog`, `GoalInfoDialog`, `PastDayAddDialog`, `CityDialog` | Yatay modda, %150+ yazı boyutunda veya klavye açıkken `AlertDialog` içeriği kesilir ve kaydırılamaz. | Diyalog iç `Column`'larında `verticalScroll(rememberScrollState())` yok. | `ui/HomeScreen.kt:635,714`; `ui/HistoryScreen.kt:175`; `ui/SettingsScreen.kt:708` | İç `Column`'lara `Modifier.verticalScroll(rememberScrollState())` eklendi; **`CupDialog` için geri alındı (açık kalan)**: iç kaydırma Robolectric/Compose idle senkronunu kilitliyordu (`AppNotIdleException`). Diğer 3 diyalogda kaydırma duruyor. **Kapandı:** `CupDialog` gövdesi de kaydırılıyor (`CupDialogContent`). Kilidin nedeni kaydırma değil, Robolectric'te metin alanlı diyalog penceresiydi (kaydırma geri alındıktan sonra da sürmüştü). |
 | **B-08** | **ORTA** | `UpdateSection` | `Updater.install(ctx, res.file)` yakalanmayan bir `ActivityNotFoundException` / `IllegalArgumentException` atarsa uygulama çöker; `ACTION_MANAGE_UNKNOWN_APP_SOURCES` başarısız olursa fallback yok. | `Updater.install` `runCatching` ile sarılmamış. | `ui/UpdateSection.kt:78-92` | `Updater.install` çağrısını `runCatching` ile sar (hata durumunda `UpdateState.Failed`); bilinmeyen kaynaklar ayarında `ACTION_APPLICATION_DETAILS_SETTINGS` fallback ekle. |
 | **B-09** | **ORTA** | `HomeScreen`, `OnboardingScreen`, `HistoryScreen` | (1) `PermissionsStep` "İzin ver" butonları 40dp (`<48dp`). (2) `HomeScreen` Undo "Geri al" tıklama alanı ~32dp. (3) Uzun kullanıcı adı ve "+ Su Ekle" metninde `TextOverflow.Ellipsis` yok. (4) `HistoryScreen` kart satırında tarih ve hacim dar ekranda çarpışabilir. | `heightIn(min = 48.dp)`, `TextOverflow.Ellipsis` ve `Modifier.weight(1f)` eksik. | `ui/OnboardingScreen.kt:422,433`; `ui/HomeScreen.kt:190-194,307-311,352-363`; `ui/HistoryScreen.kt:116-118` | `heightIn(min = 48.dp)` (Undo'da `44.dp`), `TextOverflow.Ellipsis` ve `Modifier.weight(1f)` ekle. |
-| **B-10** | **DÜŞÜK** | Çeşitli (Ölü kod) | `Slosh.kt` (tüm dosya), `Hydration.kt` (`QUICK_VESSEL_ML`, `coerceIntakeMl`), `Db.kt` (`IntakeDao.lastId()`), `Format.kt` (`ozToMl`) ve 3 kullanılmayan import üretim kodunda çağrılmıyor. | Eski ivmeölçer ve eski geri-al mantığından kalanlar. | `core/Slosh.kt`, `core/Hydration.kt:24,30`, `data/Db.kt:77`, `ui/Format.kt:15`, `ui/HomeScreen.kt:55,83`, `ui/ProfileScreen.kt:57` | Kullanılmayan import'lar temizlendi; testli çekirdek yardımcılar kırıcı olmaması için açık kalanlara not edildi. |
-| **B-11** | **DÜŞÜK** | `AbDb` | `@Database(..., exportSchema = false)` şema geçmişi JSON'u üretmiyor. | İlk geliştirme kısayolu. | `data/Db.kt:85` | Üretim yayını öncesi `exportSchema = true` + şema klasörü eklenmeli (açık kalan). |
+| **B-10** | **DÜŞÜK** | Çeşitli (Ölü kod) | `Slosh.kt` (tüm dosya), `Hydration.kt` (`QUICK_VESSEL_ML`, `coerceIntakeMl`), `Db.kt` (`IntakeDao.lastId()`), `Format.kt` (`ozToMl`) ve 3 kullanılmayan import üretim kodunda çağrılmıyor. | Eski ivmeölçer ve eski geri-al mantığından kalanlar. | `core/Slosh.kt`, `core/Hydration.kt:24,30`, `data/Db.kt:77`, `ui/Format.kt:15`, `ui/HomeScreen.kt:55,83`, `ui/ProfileScreen.kt:57` | Kullanılmayan import'lar temizlendi; testli çekirdek yardımcılar kırıcı olmaması için açık kalanlara not edildi. **Kapandı:** ölü yardımcılar ve testleri kaldırıldı. |
+| **B-11** | **DÜŞÜK** | `AbDb` | `@Database(..., exportSchema = false)` şema geçmişi JSON'u üretmiyor. | İlk geliştirme kısayolu. | `data/Db.kt:85` | Üretim yayını öncesi `exportSchema = true` + şema klasörü eklenmeli (açık kalan). **Kapandı:** `exportSchema = true`, şema `app/schemas` altında; v3 ve migration'lar değişmedi. |
 
 ---
 
@@ -125,8 +125,12 @@ Düzeltilen bulgular: B-01, B-02, B-03, B-04, B-05, B-06, B-08, B-09; B-07 kısm
 
 ## 5. Açık Kalanlar
 
-0. **B-07 (`CupDialog` iç kaydırma — geri alındı, AÇIK):** Yatay modda / büyük yazı boyutunda bardak diyaloğu içeriği kesilebilir. İç `verticalScroll` Compose test idle senkronunu kilitlediği için geri alındı. Çözüm adayı: kaydırmayı `AlertDialog` yerine `Dialog` + `LazyColumn`/`BoxWithConstraints` ile yapmak veya testte `mainClock.autoAdvance` kontrolü; ayrı iş olarak izlenmeli.
+B-07, B-10 ve B-11 kapatıldı:
 
-1. **B-10 (Testli ölü çekirdek yardımcılar):** `core/Slosh.kt`, `Hydration.QUICK_VESSEL_ML`, `Hydration.coerceIntakeMl`, `Format.ozToMl` ve `IntakeDao.lastId()` mevcut birim testleriyle (`SloshTest`, `HydrationTest`, `FormatTest`) bağlı olduğundan kapsam dışı kırıcı refactor yapılmadan bırakıldı; sonraki temizlik turunda testleriyle birlikte kaldırılabilir.
-2. **B-11 (`AbDb` `exportSchema = false`):** Mevcut Room v3 veritabanında `MIGRATION_1_2` ve `MIGRATION_2_3` çalışır durumda; yeni sürüm (v4) şema değişikliği yapılırken `exportSchema = true` açılması planlandı.
-3. **Fiziksel cihaz / emulator `adb` testi:** Denetim ortamı başsız Linux sunucu olduğundan gerçek cihaz `adb logcat` yerine Robolectric API 33/34 + Compose UI testleri (`SmokeTest`, `ScreenshotSmokeTest`, `AuditVerificationTest`) ve GitHub Actions CI (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`) ile doğrulandı.
+- **B-07:** `CupDialog` gövdesi kaydırılabilir; `CupDialogSmokeTest` alçak alan ve %200 yazıda sınar. Test gövdeyi diyalog penceresi olmadan çizer; gerçek diyalog penceresi ve klavye davranışı cihazda elle doğrulanmalı.
+- **B-10:** `core/Slosh.kt`, `Hydration.QUICK_VESSEL_ML`, `Hydration.coerceIntakeMl`, `Format.ozToMl`, `IntakeDao.lastId()` üretim kodunda kullanılmıyordu; testleriyle birlikte kaldırıldı.
+- **B-11:** Şema dışa aktarımı açık. v1/v2 JSON'u hiç üretilmediği için `MigrationTestHelper` yerine `MigrationTest` v1 veritabanını elle kurup 1→2→3 geçişini Room doğrulamasıyla sınar.
+
+Açık olan:
+
+1. **Fiziksel cihaz / emulator `adb` testi:** Denetim ortamı başsız Linux sunucu olduğundan gerçek cihaz `adb logcat` yerine Robolectric API 33/34 + Compose UI testleri (`SmokeTest`, `ScreenshotSmokeTest`, `AuditVerificationTest`) ve GitHub Actions CI (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`) ile doğrulandı.

@@ -20,14 +20,9 @@ const val MAX_INTAKE_ML = 5000
 const val MIN_CUP_ML = 50
 const val MAX_CUP_ML = 2000
 
-/** Tek dokunuşla hızlı ekleme için yaygın bardak/şişe hacimleri (ml). */
-val QUICK_VESSEL_ML: List<Int> = listOf(150, 200, 250, 330, 500)
-
 fun isValidIntakeMl(ml: Int): Boolean = ml in MIN_INTAKE_ML..MAX_INTAKE_ML
 
 fun isValidCupMl(ml: Int): Boolean = ml in MIN_CUP_ML..MAX_CUP_ML
-
-fun coerceIntakeMl(ml: Int): Int = ml.coerceIn(MIN_INTAKE_ML, MAX_INTAKE_ML)
 
 /** Günlük üst sınır: o günün hedefinin 2 katı, en çok 8000 ml (docs/DECISIONS.md). */
 const val MAX_DAILY_CAP_ML = 8000
