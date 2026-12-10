@@ -6,7 +6,7 @@ plugins {
 }
 
 // SemVer tek yerde: versionCode = MAJOR*10000 + MINOR*100 + PATCH
-val appVersion = "0.3.13"
+val appVersion = "0.3.14"
 val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
 
 android {
@@ -48,6 +48,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true // ana ekrandaki sürüm etiketi VERSION_NAME okur
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true

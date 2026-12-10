@@ -79,6 +79,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lyldz.ab.BuildConfig
 import com.lyldz.ab.R
 import com.lyldz.ab.core.baseGoalMl
 import com.lyldz.ab.core.canAdd
@@ -184,12 +185,19 @@ fun HomeScreen(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // üst çubuk: wordmark, (isim varsa) selamlama, profil ve hedef düğmesi
+                // üst çubuk: wordmark ve sürüm, (isim varsa) selamlama, profil ve hedef düğmesi
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painterResource(if (Ab.isDark) R.drawable.ic_wordmark_light else R.drawable.ic_wordmark),
-                        contentDescription = stringResource(R.string.app_name), modifier = Modifier.height(38.dp),
-                    )
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Image(
+                            painterResource(if (Ab.isDark) R.drawable.ic_wordmark_light else R.drawable.ic_wordmark),
+                            contentDescription = stringResource(R.string.app_name), modifier = Modifier.height(38.dp),
+                        )
+                        Text(
+                            stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
+                            color = Ab.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
                     Text(
                         if (s.name.isBlank()) "" else stringResource(R.string.greet_hello, s.name),
                         color = Ab.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1,

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-12-10
+### Added
+- Ana ekran üst çubuğunda logonun yanında sönük `vX.Y.Z` sürüm etiketi (#69).
+
 ## [0.3.13] - 2026-12-10
 ### Fixed
 - Bardak diyaloğu yatay modda, büyük yazı boyutunda ve klavye açıkken artık kaydırılıyor (denetim B-07).
