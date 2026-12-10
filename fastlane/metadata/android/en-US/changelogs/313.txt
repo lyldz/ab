@@ -1,0 +1,2 @@
+- Cup dialog now scrolls in landscape, with large text and with the keyboard open
+- Removed unused code

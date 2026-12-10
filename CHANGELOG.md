@@ -3,6 +3,8 @@
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
 ## [Unreleased]
+
+## [0.3.13] - 2026-12-10
 ### Fixed
 - Bardak diyaloğu yatay modda, büyük yazı boyutunda ve klavye açıkken artık kaydırılıyor (denetim B-07).
 ### Removed

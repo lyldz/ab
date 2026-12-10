@@ -6,7 +6,7 @@ plugins {
 }
 
 // SemVer tek yerde: versionCode = MAJOR*10000 + MINOR*100 + PATCH
-val appVersion = "0.3.12"
+val appVersion = "0.3.13"
 val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
 
 android {
