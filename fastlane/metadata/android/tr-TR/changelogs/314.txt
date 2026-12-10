@@ -1,0 +1,1 @@
+- Ana ekranda logonun yanında sürüm numarası gösteriliyor

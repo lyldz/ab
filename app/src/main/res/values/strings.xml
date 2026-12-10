@@ -244,6 +244,7 @@
     <string name="onb_welcome_title">Start tracking water with Āb</string>
     <string name="set_motion">Fill sloshing</string>
     <string name="about_version">Version %1$s · %2$s</string>
+    <string name="version_label">v%1$s</string>
     <string name="hint_long_press">Hold to pick any amount</string>
     <string name="settings_autosave">Changes are saved automatically.</string>
     <string name="settings_invalid">Fix the highlighted fields; invalid changes are not saved.</string>
