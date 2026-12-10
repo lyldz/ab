@@ -81,17 +81,13 @@ interface IntakeDao {
     @Query("SELECT * FROM day_goal")
     suspend fun allGoals(): List<DayGoal>
 
-    /** Geri al için: en son eklenen kayıt (geçmişe eklenen de olabilir, bu yüzden id sırası). */
-    @Query("SELECT id FROM intake ORDER BY id DESC LIMIT 1")
-    suspend fun lastId(): Long?
-
     /** Belirli gün aralığındaki en son eklenen kayıt (gece yarısı sonrası dünün kaydını silmez). */
     @Query("SELECT * FROM intake WHERE atMs >= :from AND atMs < :to ORDER BY id DESC LIMIT 1")
     suspend fun lastInRange(from: Long, to: Long): Intake?
 }
 
-// shortcut: şema dışa aktarımı yok (exportSchema=false), uygulama yayınlanmadı; ilk sürümden önce açılır.
-@Database(entities = [Intake::class, DayGoal::class], version = 3, exportSchema = false)
+// Şema app/schemas altına dışa aktarılır; sürüm artınca yeni JSON da commit edilir.
+@Database(entities = [Intake::class, DayGoal::class], version = 3, exportSchema = true)
 abstract class AbDb : RoomDatabase() {
     abstract fun intake(): IntakeDao
 }

@@ -3,6 +3,16 @@
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
 ## [Unreleased]
+### Fixed
+- Bardak diyaloğu yatay modda, büyük yazı boyutunda ve klavye açıkken artık kaydırılıyor (denetim B-07).
+### Removed
+- Kullanılmayan kod: `core/Slosh.kt`, `QUICK_VESSEL_ML`, `coerceIntakeMl`, `ozToMl`, `IntakeDao.lastId()` ve yalnız onları sınayan testler (B-10).
+### Changed
+- Room şeması artık `app/schemas` altına dışa aktarılıyor; veritabanı sürümü (v3) ve migration'lar aynı (B-11).
+### Tests
+- `CupDialogSmokeTest`: alçak alan + %200 yazıda kaydırma, ön ayar kaydetme/seçme/uzun basarak silme.
+- `MigrationTest`: v1 veritabanından 1→2→3 geçişi.
+
 
 ## [0.3.12] - 2026-12-09
 ### Changed

@@ -9,10 +9,9 @@ import org.junit.Test
 
 class FormatTest {
     @Test
-    fun mlAndOzConversionsRoundTripReasonably() {
+    fun mlToOzAndUnitLabels() {
         val oz = mlToOz(250)
         assertTrue(oz in 8.4..8.5)
-        assertEquals(250, ozToMl(oz))
         assertEquals("ml", unitLabel(UNIT_ML))
         assertEquals("oz", unitLabel(UNIT_OZ))
     }

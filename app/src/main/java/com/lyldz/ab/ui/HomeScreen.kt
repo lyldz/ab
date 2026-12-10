@@ -625,7 +625,8 @@ private fun ProfileIcon(color: Color) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+private fun customCupMl(text: String): Int? = text.toIntOrNull()?.takeIf { it in 50..2000 }
+
 @Composable
 private fun CupDialog(
     current: Int,
@@ -637,68 +638,88 @@ private fun CupDialog(
 ) {
     var custom by remember { mutableStateOf("") }
     var list by remember(presets) { mutableStateOf(presets) }
-    val customMl = custom.toIntOrNull()?.takeIf { it in 50..2000 }
+    val customMl = customCupMl(custom)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.cup_dialog_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    list.forEach { ml ->
-                        val selected = ml == current
-                        val cupDesc = stringResource(R.string.add_ml, fmtMl(ml))
-                        Column(
-                            Modifier.heightIn(min = 48.dp)
-                                .combinedClickable(
-                                    role = Role.RadioButton,
-                                    onLongClick = {
-                                        if (list.size > 2) {
-                                            val next = list - ml
-                                            list = next
-                                            onSavePresets(next)
-                                        }
-                                    },
-                                ) { onPick(ml) }
-                                .semantics(mergeDescendants = true) { contentDescription = cupDesc }
-                                .padding(4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box(
-                                Modifier.size(56.dp).clip(CircleShape).background(
-                                    if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                ),
-                                contentAlignment = Alignment.Center,
-                            ) { CupIcon(ml) }
-                            Text(fmtVol(ml, unit), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-                if (list.size > 2) {
-                    Text(stringResource(R.string.cup_remove_hint), style = MaterialTheme.typography.labelSmall, color = Ab.faint)
-                }
-                OutlinedTextField(
-                    value = custom,
-                    onValueChange = { custom = it.filter(Char::isDigit).take(4) },
-                    label = { Text(stringResource(R.string.cup_custom_hint)) },
-                    suffix = { Text(stringResource(R.string.unit_ml)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                if (customMl != null && customMl !in list && list.size < 8) {
-                    TextButton(
-                        onClick = {
-                            val next = (list + customMl).distinct().sorted()
-                            list = next
-                            onSavePresets(next)
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.cup_save_preset)) }
-                }
-            }
+            CupDialogContent(
+                current = current,
+                list = list,
+                unit = unit,
+                custom = custom,
+                onCustom = { custom = it },
+                onList = { list = it; onSavePresets(it) },
+                onPick = onPick,
+            )
         },
         confirmButton = { TextButton(onClick = { customMl?.let(onPick) }, enabled = customMl != null) { Text(stringResource(R.string.cup_set)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** [CupDialog] gövdesi: yatayda, büyük yazıda ve klavye açıkken kaydırılır. Diyalog penceresi olmadan test edilir. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@Composable
+internal fun CupDialogContent(
+    current: Int,
+    list: List<Int>,
+    unit: Int,
+    custom: String,
+    onCustom: (String) -> Unit,
+    onList: (List<Int>) -> Unit,
+    onPick: (Int) -> Unit,
+) {
+    val customMl = customCupMl(custom)
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            list.forEach { ml ->
+                val selected = ml == current
+                val cupDesc = stringResource(R.string.add_ml, fmtMl(ml))
+                Column(
+                    Modifier.heightIn(min = 48.dp)
+                        .combinedClickable(
+                            role = Role.RadioButton,
+                            onLongClick = {
+                                if (list.size > 2) {
+                                    onList(list - ml)
+                                }
+                            },
+                        ) { onPick(ml) }
+                        .semantics(mergeDescendants = true) { contentDescription = cupDesc }
+                        .padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.size(56.dp).clip(CircleShape).background(
+                            if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) { CupIcon(ml) }
+                    Text(fmtVol(ml, unit), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (list.size > 2) {
+            Text(stringResource(R.string.cup_remove_hint), style = MaterialTheme.typography.labelSmall, color = Ab.faint)
+        }
+        OutlinedTextField(
+            value = custom,
+            onValueChange = { onCustom(it.filter(Char::isDigit).take(4)) },
+            label = { Text(stringResource(R.string.cup_custom_hint)) },
+            suffix = { Text(stringResource(R.string.unit_ml)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        if (customMl != null && customMl !in list && list.size < 8) {
+            TextButton(
+                onClick = {
+                    onList((list + customMl).distinct().sorted())
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.cup_save_preset)) }
+        }
+    }
 }
 
 /** Hedefin yanındaki "i" simgesi. */

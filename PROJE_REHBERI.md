@@ -15,7 +15,7 @@
    - **Sabit Günlük Aralık, Dinamik Miktar:** `reminderIntervalMin()` özel aralık (`15–240 dk`) verilmişse onu, yoksa `baseIntervalMin(windowStartMin, windowEndMin, cupMl, planGoalMl)` sonucunu kullanır (hava durumu eki aralığı sıklaştırmaz). Geri kalındığında bildirim yağmuru yapmaz; `nextPlan` önerilen bardak miktarını `50 ml` adımlarla (`100–500 ml`) artırır.
    - Rutin penceresi `uyanış -> yatış - stopBeforeBedMin` (varsayılan 120 dk; 06:30–20:00), tempo (`pace`) pencere boyunca doğrusal beklenene göre `±paceToleranceMl` (varsayılan ±50 ml) hesaplanır.
 3. **Kalıcı Depolama & Yedekleme:**
-   - **Room v3 (`data/Db.kt`):** `intake(id, atMs, ml, source)` (`APP=0, NOTIFICATION=1, WIDGET=2, TILE=3`) ve tarihsel istatistikler için `day_goal(day, goalMl)` tabloları. Açık `MIGRATION_1_2` ve `MIGRATION_2_3` tanımlıdır (`exportSchema = false`).
+   - **Room v3 (`data/Db.kt`):** `intake(id, atMs, ml, source)` (`APP=0, NOTIFICATION=1, WIDGET=2, TILE=3`) ve tarihsel istatistikler için `day_goal(day, goalMl)` tabloları. Açık `MIGRATION_1_2` ve `MIGRATION_2_3` tanımlıdır (`exportSchema = true`, şema `app/schemas`).
    - **DataStore (`data/SettingsStore.kt`):** `sanitized()` ile sınır denetimli 35+ ayar alanı ve geçmişi koruyan `resetToDefaults`.
    - **JSON Yedekleme (`data/Backup.kt`):** SAF dosya seçiciyle `ab-backup` v1 dışa/içe aktarım (`atMs+ml` tekrarsız birleştirme + ayar ve dil eşitleme).
 4. **Alarm, Bildirim, Hava Durumu, Widget & Güncelleyici:**
@@ -34,7 +34,7 @@
 | `app/build.gradle.kts` & `gradle/libs.versions.toml` | Tek kaynak `appVersion` / `versionCode`, R8 + kaynak küçültme (`isMinifyEnabled = true`, `isShrinkResources = true`), bağımlılık sürümleri ve CI `*SmokeTest` kapısı. |
 | `AndroidManifest.xml` | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_COARSE_LOCATION`, `POST_NOTIFICATIONS`, isteğe bağlı `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `REQUEST_INSTALL_PACKAGES` izinleri, `FileProvider`, alıcılar, Glance widget ve `AbTileService`. |
 | `AbApp.kt` & `MainActivity.kt` | Manuel DI kökü, tek veri mutasyon hattı, edge-to-edge ekran, tema/dil sarmalayıcısı ve 4 sekmeli ana kabuk. |
-| `core/{Hydration,Day,Stats,Slosh,Version}.kt` | Saf test edilebilir çekirdek mantık: hedef/plan/tempo formülleri, yaz saati uyumlu gün sınırları, seri/grafik istatistikleri, dalga fiziği ve sürüm kod adları. |
+| `core/{Hydration,Day,Stats,Version}.kt` | Saf test edilebilir çekirdek mantık: hedef/plan/tempo formülleri, yaz saati uyumlu gün sınırları, seri/grafik istatistikleri, sürüm kod adları. |
 | `data/{Db,SettingsStore,AbRepository,Backup,WeatherApi,Loc,Updater}.kt` | Room v3 + migrasyonlar, DataStore ayarları, tek depo katmanı, JSON yedekleme, Open-Meteo istemcisi, `LocationManager` yardımcısı ve imzalı GitHub APK güncelleyici. |
 | `notify/{Notifier,Reminders,Receivers}.kt` | Bildirim kanalları (`reminders`, `goal_updates`), AlarmManager planlayıcı, `ReminderReceiver` ve `SystemEventsReceiver` (`BOOT_COMPLETED`, `DATE_CHANGED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED`). |
 | `widget/AbWidget.kt` & `tile/AbTileService.kt` | Jetpack Glance ana ekran widget'ı ve Hızlı Ayarlar karesi. |
@@ -44,7 +44,7 @@
 ### B. Testler, Dokümanlar & CI/CD
 | Dosya / Klasör | Görev |
 |---|---|
-| `app/src/test/java/com/lyldz/ab/` | 14 test sınıfı (`HydrationTest`, `DayTest`, `StatsTest`, `SloshTest`, `VersionTest`, `AbRepositoryTest`, `BackupTest`, `SettingsStoreTest`, `UpdaterTest`, `WeatherApiTest`, `NotifyAndOfflineTest`, `FormatTest`, `SmokeTest`, `ScreenshotSmokeTest`). |
+| `app/src/test/java/com/lyldz/ab/` | 15 test sınıfı (`HydrationTest`, `DayTest`, `StatsTest`, `VersionTest`, `MigrationTest`, `CupDialogSmokeTest`, `AbRepositoryTest`, `BackupTest`, `SettingsStoreTest`, `UpdaterTest`, `WeatherApiTest`, `NotifyAndOfflineTest`, `FormatTest`, `SmokeTest`, `ScreenshotSmokeTest`). |
 | `docs/{SPEC,DECISIONS,ARCHITECTURE,TODO}.md`, `ab.md`, `CHANGELOG.md`, `CLAUDE.md` | Teknik şartname, mimari kararlar, görev listesi, sürüm geçmişi ve oturum notları. |
 | `fastlane/metadata/android/{en-US,tr-TR}/` | Mağaza metinleri ve `versionCode` bazlı sürüm notları. |
 | `.github/workflows/ci.yml` | `main` push ve PR'larda `CI=true` ile `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` çalıştırır, debug APK ve ekran görüntülerini artifact olarak yükler. |
@@ -65,7 +65,7 @@
 ### Yarım Kalan / Yapılacak İşler
 - [ ] **Gerçek Cihaz Doğrulaması:** MIUI/Samsung cihazlarda Doze/alarm zamanlaması ve mevcut kurulumlarda Room v1→v2→v3 geçişinin fiziksel cihazda doğrulanması.
 - [ ] **Erişilebilirlik Denetimi:** TalkBack ve büyük yazı tipi ölçeklerinde tüm ekranların test edilmesi.
-- [ ] **Room Şema & Kalite Otomasyonu:** `exportSchema = true` + otomatik migrasyon testleri; CI'a `ktlint`/`detekt` eklenmesi.
+- [ ] **Room Şema & Kalite Otomasyonu:** CI'a `ktlint`/`detekt` eklenmesi.
 - [ ] **SDK & Mağaza Hazırlığı:** `targetSdk 35/36` + AGP 9 geçişi ve Play Store / F-Droid yayın hazırlıkları.
 
 ---
