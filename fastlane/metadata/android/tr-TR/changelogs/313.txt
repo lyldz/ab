@@ -1,0 +1,2 @@
+- Bardak diyaloğu yatay modda, büyük yazıda ve klavye açıkken kaydırılıyor
+- Kullanılmayan kodlar temizlendi
