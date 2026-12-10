@@ -70,6 +70,14 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// KSP 2.0.21 serialization 1.6.3 ile gelir; Room 2.8 şema JSON'unu okurken 1.8.1 ister (yoksa AbstractMethodError).
+configurations.matching { it.name.startsWith("ksp") }.configureEach {
+    resolutionStrategy.force(
+        "org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1",
+    )
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
