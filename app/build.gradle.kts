@@ -72,7 +72,7 @@ ksp {
 }
 
 // KSP 2.0.21 serialization 1.6.3 ile gelir; Room 2.8 şema JSON'unu okurken 1.8.1 ister (yoksa AbstractMethodError).
-configurations.matching { it.name.startsWith("ksp") }.configureEach {
+configurations.configureEach {
     resolutionStrategy.force(
         "org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1",
         "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1",
