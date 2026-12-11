@@ -58,11 +58,11 @@ class HomeHeaderSmokeTest {
                     HomeScreen(
                         today = today,
                         nowMin = 720,
-                        onAdd = {},
+                        onAdd = { _, _ -> },
                         onUndo = {},
                         onDelete = {},
                         onRestore = {},
-                        onEdit = { _, _, _ -> },
+                        onEdit = { _, _, _, _ -> },
                         onSetCup = {},
                     )
                 }
