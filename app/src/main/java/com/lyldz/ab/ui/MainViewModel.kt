@@ -130,10 +130,10 @@ class MainViewModel(private val app: AbApp) : ViewModel() {
         _capReached.emit(app.repo.capMlForDay(day))
     }
 
-    fun add(ml: Int) {
+    fun add(ml: Int, beverage: Int = 0) {
         if (!isValidIntakeMl(ml)) return
         viewModelScope.launch {
-            if (app.addWater(ml) == ADD_OVER_CAP) emitCap(LocalDate.now())
+            if (app.addWater(ml, beverage = beverage) == ADD_OVER_CAP) emitCap(LocalDate.now())
         }
     }
 
@@ -152,11 +152,11 @@ class MainViewModel(private val app: AbApp) : ViewModel() {
         viewModelScope.launch { app.restoreEntry(e) }
     }
 
-    fun edit(e: Intake, ml: Int, minute: Int) {
+    fun edit(e: Intake, ml: Int, minute: Int, beverage: Int = 0) {
         if (!isValidIntakeMl(ml)) return
         viewModelScope.launch {
             val atMs = withMinuteOfDay(e.atMs, minute, ZoneId.systemDefault())
-            if (app.editEntry(e, ml, atMs) == WriteResult.OVER_CAP) {
+            if (app.editEntry(e, ml, atMs, beverage) == WriteResult.OVER_CAP) {
                 emitCap(java.time.Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()).toLocalDate())
             }
         }

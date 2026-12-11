@@ -16,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.Instant
 
 /**
  * AbRepository ekleme, geri alma (bugüne kısıtlı undo), düzenleme/silme,
@@ -25,12 +26,13 @@ import java.time.ZoneId
 @Config(sdk = [34])
 class AbRepositoryTest {
     private val zone = ZoneId.of("UTC")
+    private lateinit var ctx: Context
     private lateinit var db: AbDb
     private lateinit var repo: AbRepository
 
     @Before
     fun setUp() {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(ctx, AbDb::class.java).allowMainThreadQueries().build()
         repo = AbRepository(db.intake(), SettingsStore(ctx), zone)
     }
@@ -220,5 +222,32 @@ class AbRepositoryTest {
         assertEquals(WriteResult.OK, repo.updateIntake(b, 100, start + 2 * 3600_000L))
         assertEquals(WriteResult.OK, repo.updateIntake(b, 500, start + 2 * 3600_000L)) // tam sınıra geri
         assertEquals(WriteResult.INVALID, repo.updateIntake(b, 0, start))
+    }
+
+    @Test
+    fun beverageTypeIsStoredAndUpdated() = runBlocking {
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true, enableBeverages = true))
+        val (start, _) = dayBoundsMs(LocalDate.now(zone), zone)
+        val id = repo.addIntake(250, SOURCE_APP, start + 8 * 3600_000L, BEVERAGE_TEA)
+
+        assertEquals(BEVERAGE_TEA, db.intake().byId(id)?.beverage)
+        assertEquals(WriteResult.OK, repo.updateIntake(id, 250, start + 9 * 3600_000L, BEVERAGE_COFFEE))
+        assertEquals(BEVERAGE_COFFEE, db.intake().byId(id)?.beverage)
+    }
+
+    @Test
+    fun repositoryZoneProviderTracksTimezoneChanges() = runBlocking {
+        var currentZone = ZoneId.of("UTC")
+        val dynamicRepo = AbRepository(db.intake(), SettingsStore(ctx), { currentZone })
+        assertEquals(ZoneId.of("UTC"), dynamicRepo.zoneNow())
+
+        currentZone = ZoneId.of("Europe/Istanbul")
+        assertEquals(ZoneId.of("Europe/Istanbul"), dynamicRepo.zoneNow())
+
+        val ms = Instant.parse("2026-12-11T22:30:00Z").toEpochMilli()
+        val utcDay = Instant.ofEpochMilli(ms).atZone(ZoneId.of("UTC")).toLocalDate()
+        val istanbulDay = Instant.ofEpochMilli(ms).atZone(dynamicRepo.zoneNow()).toLocalDate()
+        assertEquals(LocalDate.of(2026, 12, 12), istanbulDay)
+        assertEquals(LocalDate.of(2026, 12, 11), utcDay)
     }
 }

@@ -7,6 +7,7 @@ import com.lyldz.ab.data.BackupData
 import com.lyldz.ab.data.Intake
 import com.lyldz.ab.data.MIGRATION_1_2
 import com.lyldz.ab.data.MIGRATION_2_3
+import com.lyldz.ab.data.MIGRATION_3_4
 import com.lyldz.ab.data.SOURCE_APP
 import com.lyldz.ab.data.AbRepository
 import com.lyldz.ab.data.ADD_OVER_CAP
@@ -22,12 +23,15 @@ import android.widget.Toast
 import com.lyldz.ab.ui.AppLocale
 import com.lyldz.ab.ui.fmtCap
 import java.time.LocalDate
+import com.lyldz.ab.core.AppZone
 
 class AbApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repo: AbRepository by lazy {
-        val db = Room.databaseBuilder(this, AbDb::class.java, "ab.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
-        AbRepository(db.intake(), SettingsStore(this))
+        val db = Room.databaseBuilder(this, AbDb::class.java, "ab.db")
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .build()
+        AbRepository(db.intake(), SettingsStore(this), { AppZone.current() })
     }
     val reminders: Reminders by lazy { Reminders(this, repo) }
 
@@ -36,8 +40,8 @@ class AbApp : Application() {
      * bildirim duruyorsa güncelle. Günlük üst sınır aşılacaksa kayıt yapılmaz ([ADD_OVER_CAP] döner);
      * uygulama dışı kaynaklar (widget, Tile, bildirim) için kısa uyarı (Toast) burada gösterilir.
      */
-    suspend fun addWater(ml: Int, source: Int = SOURCE_APP): Long {
-        val id = repo.addIntake(ml, source)
+    suspend fun addWater(ml: Int, source: Int = SOURCE_APP, beverage: Int = 0): Long {
+        val id = repo.addIntake(ml, source, beverage = beverage)
         if (id > 0L) {
             afterChange()
         } else if (id == ADD_OVER_CAP && source != SOURCE_APP) {
@@ -47,8 +51,8 @@ class AbApp : Application() {
     }
 
     /** Geçmiş (veya bugünkü) bir güne kayıt ekler; yalnızca bugünse bildirim/alarmı tazeler. Dönüş: [AbRepository.addIntakeForDay]. */
-    suspend fun addWaterForDay(day: LocalDate, ml: Int, minuteOfDay: Int = 12 * 60, source: Int = SOURCE_APP): Long {
-        val id = repo.addIntakeForDay(day, ml, minuteOfDay, source)
+    suspend fun addWaterForDay(day: LocalDate, ml: Int, minuteOfDay: Int = 12 * 60, source: Int = SOURCE_APP, beverage: Int = 0): Long {
+        val id = repo.addIntakeForDay(day, ml, minuteOfDay, source, beverage = beverage)
         if (id > 0L && day == LocalDate.now()) {
             afterChange()
         }
@@ -81,8 +85,8 @@ class AbApp : Application() {
         afterChange()
     }
 
-    suspend fun editEntry(e: Intake, ml: Int, atMs: Long): WriteResult {
-        val r = repo.updateIntake(e.id, ml, atMs)
+    suspend fun editEntry(e: Intake, ml: Int, atMs: Long, beverage: Int = 0): WriteResult {
+        val r = repo.updateIntake(e.id, ml, atMs, beverage)
         if (r == WriteResult.OK) afterChange()
         return r
     }

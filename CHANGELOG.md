@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+### Added
+- İsteğe bağlı içecek türleri (#67): Ayarlar’dan açıldığında su, çay, kahve ve maden suyu bardak/düzenleme akışlarında seçilebilir.
+### Changed
+- Room veritabanı v4’e yükseltildi; mevcut `intake` kayıtları varsayılan olarak su türünde korunur.
+
 ## [0.3.14] - 2026-12-10
 ### Added
 - Ana ekran üst çubuğunda logonun yanında sönük `vX.Y.Z` sürüm etiketi (#69).

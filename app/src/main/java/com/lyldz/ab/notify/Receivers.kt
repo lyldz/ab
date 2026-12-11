@@ -11,6 +11,7 @@ import com.lyldz.ab.data.SOURCE_NOTIFICATION
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.lyldz.ab.core.AppZone
 
 private fun BroadcastReceiver.async(context: Context, block: suspend (AbApp) -> Unit) {
     val app = context.applicationContext as? AbApp ?: return
@@ -60,8 +61,9 @@ class SystemEventsReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action in SUPPORTED_SYSTEM_ACTIONS) {
             async(context) { app ->
-                app.reminders.reschedule()
-                app.reminders.refreshNotification()
+                val zone = AppZone.current()
+                app.reminders.reschedule(zone)
+                app.reminders.refreshNotification(zone)
             }
         }
     }

@@ -39,6 +39,12 @@
     <string name="widget_desc">Su ilerlemesi ve hızlı ekleme</string>
     <string name="settings">Ayarlar</string>
     <string name="set_cup">Bardak boyutu</string>
+    <string name="set_enable_beverages">İçecek türleri</string>
+    <string name="desc_enable_beverages">Ekleme veya düzenleme sırasında su, çay, kahve veya maden suyu seçebilirsin.</string>
+    <string name="beverage_water">Su</string>
+    <string name="beverage_tea">Çay</string>
+    <string name="beverage_coffee">Kahve</string>
+    <string name="beverage_sparkling">Maden suyu</string>
     <string name="set_use_activity">Hareketi hedefe ekle</string>
     <string name="set_use_weather">Havayı hedefe ekle</string>
     <string name="set_override">Hedefi elle belirle</string>

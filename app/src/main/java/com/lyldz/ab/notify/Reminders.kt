@@ -85,7 +85,7 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
      * hava ekini (ml) döndürür; ayar kapalı, yer yok, bugün zaten alınmış ya da ağ yoksa null.
      * Başarısız olursa işaretlenmez; sonraki açılış ya da sabah alarmı yeniden dener.
      */
-    suspend fun refreshWeather(zone: ZoneId = ZoneId.systemDefault()): Int? {
+    suspend fun refreshWeather(zone: ZoneId = repo.zoneNow()): Int? {
         val s = repo.settingsNow()
         val lat = s.lat
         val lon = s.lon
@@ -99,7 +99,7 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
         return tempExtraMl(t)
     }
 
-    suspend fun onMorning(zone: ZoneId = ZoneId.systemDefault()) {
+    suspend fun onMorning(zone: ZoneId = repo.zoneNow()) {
         val extra = refreshWeather(zone)
         val s = repo.settingsNow()
         val temp = s.tempC
@@ -120,7 +120,7 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
     }
 
     /** Alarmı kurar ve widget ile Hızlı Ayarlar kutucuğunu tazeler; her veri değişiminden sonra bu çağrılır. */
-    suspend fun reschedule(zone: ZoneId = ZoneId.systemDefault()) {
+    suspend fun reschedule(zone: ZoneId = repo.zoneNow()) {
         scheduleAlarm(zone)
         runCatching { AbWidget().updateAll(context) }
         AbTileService.requestRefresh(context)
@@ -157,7 +157,7 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
      * Bildirimden, uygulamadan ya da widget'tan kayıt sonrası: bildirim hâlâ duruyorsa yerinde
      * kalır, ilerlemesi ve sıradaki hatırlatma saati güncellenir (yeniden ses çalmaz).
      */
-    suspend fun refreshNotification(zone: ZoneId = ZoneId.systemDefault(), force: Boolean = false) {
+    suspend fun refreshNotification(zone: ZoneId = repo.zoneNow(), force: Boolean = false) {
         if (!force && !Notifier.isShowing(context)) return
         val now = ZonedDateTime.now(zone)
         val (t, plan) = planNow(now)
@@ -199,7 +199,7 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
         }
     }
 
-    suspend fun onFire(notify: Boolean, zone: ZoneId = ZoneId.systemDefault()) {
+    suspend fun onFire(notify: Boolean, zone: ZoneId = repo.zoneNow()) {
         if (notify) {
             val now = ZonedDateTime.now(zone)
             val (t, plan) = planNow(now)

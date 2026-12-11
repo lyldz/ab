@@ -55,6 +55,8 @@ fun encodeWidgetAmounts(amounts: List<Int>): String =
 
 data class Settings(
     val weightKg: Int = 70,
+    /** İçecek türü seçimi Home/Cup/Edit arayüzünde gösterilsin mi. */
+    val enableBeverages: Boolean = false,
     val activity: Activity = Activity.NONE,
     val cupMl: Int = 200,
     /** Kalkış saati: hatırlatmalar bu dakikadan başlar. */
@@ -205,6 +207,7 @@ class SettingsStore(private val context: Context) {
         val s = raw.sanitized()
         context.store.edit { p ->
             p[WEIGHT] = s.weightKg
+            p[ENABLE_BEVERAGES] = s.enableBeverages
             p[ACTIVITY] = s.activity.name
             p[CUP] = s.cupMl
             p[START] = s.windowStartMin
@@ -290,6 +293,7 @@ class SettingsStore(private val context: Context) {
         val d = Settings()
         return Settings(
             weightKg = this[WEIGHT]?.takeIf { it in MIN_WEIGHT_KG..MAX_WEIGHT_KG } ?: d.weightKg,
+            enableBeverages = this[ENABLE_BEVERAGES] ?: d.enableBeverages,
             activity = this[ACTIVITY]?.let { runCatching { Activity.valueOf(it) }.getOrNull() } ?: d.activity,
             cupMl = this[CUP]?.takeIf(::isValidCupMl) ?: d.cupMl,
             windowStartMin = this[START] ?: d.windowStartMin,
@@ -341,6 +345,7 @@ class SettingsStore(private val context: Context) {
 
     private companion object {
         val WEIGHT = intPreferencesKey("weight_kg")
+        val ENABLE_BEVERAGES = booleanPreferencesKey("enable_beverages")
         val ACTIVITY = stringPreferencesKey("activity")
         val CUP = intPreferencesKey("cup_ml")
         val START = intPreferencesKey("window_start_min")

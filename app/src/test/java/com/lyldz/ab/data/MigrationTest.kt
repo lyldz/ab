@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 
 /**
  * v1 veritabanı elle kurulur (v1/v2 şema JSON'u hiç dışa aktarılmadı, MigrationTestHelper kullanılamaz);
- * Room açarken 1→2→3 migration'larını çalıştırır ve tabloları güncel varlıklarla doğrular.
+ * Room açarken 1→2→3→4 migration'larını çalıştırır ve tabloları güncel varlıklarla doğrular.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])
@@ -32,7 +32,7 @@ class MigrationTest {
         }
 
         val room = Room.databaseBuilder(ctx, AbDb::class.java, name)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         try {

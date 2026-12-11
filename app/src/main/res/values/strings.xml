@@ -39,6 +39,12 @@
     <string name="widget_desc">Water progress and quick add</string>
     <string name="settings">Settings</string>
     <string name="set_cup">Glass size</string>
+    <string name="set_enable_beverages">Drink types</string>
+    <string name="desc_enable_beverages">Choose water, tea, coffee or sparkling water when adding or editing.</string>
+    <string name="beverage_water">Water</string>
+    <string name="beverage_tea">Tea</string>
+    <string name="beverage_coffee">Coffee</string>
+    <string name="beverage_sparkling">Sparkling water</string>
     <string name="set_use_activity">Add activity to goal</string>
     <string name="set_use_weather">Add weather to goal</string>
     <string name="set_override">Set goal manually</string>
