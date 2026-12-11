@@ -16,7 +16,7 @@ class SettingsAllKeysTest {
     @Test fun everyFieldIsCoveredByThisSuite() {
         // Yeni bir alan eklenirse bu sayı ve aşağıdaki testler birlikte güncellenmeli.
         val fields = Settings::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(47, fields.size)
+        assertEquals(48, fields.size)
     }
 
     @Test fun newSettingsDefaultToTheOldHardcodedValues() {
@@ -84,6 +84,7 @@ class SettingsAllKeysTest {
         "waterWaveAnimation" to { s, v -> s.copy(waterWaveAnimation = v) },
         "showOverflowEffect" to { s, v -> s.copy(showOverflowEffect = v) },
         "showHints" to { s, v -> s.copy(showHints = v) },
+        "enableBeverages" to { s, v -> s.copy(enableBeverages = v) },
     )
 
     private fun read(s: Settings, name: String): Boolean = when (name) {
@@ -92,11 +93,12 @@ class SettingsAllKeysTest {
         "statusNotificationEnabled" -> s.statusNotificationEnabled; "weatherNotificationEnabled" -> s.weatherNotificationEnabled
         "preferExactAlarm" -> s.preferExactAlarm; "tileToastEnabled" -> s.tileToastEnabled
         "waterWaveAnimation" -> s.waterWaveAnimation; "showOverflowEffect" -> s.showOverflowEffect; "showHints" -> s.showHints
+        "enableBeverages" -> s.enableBeverages
         else -> error(name)
     }
 
     @Test fun everyBooleanToggleSurvivesSanitizeAndBackupBothWays() {
-        assertEquals(12, booleans.size)
+        assertEquals(13, booleans.size)
         for ((name, set) in booleans) for (v in listOf(true, false)) {
             val s = set(def.copy(onboarded = true), v)
             assertEquals(name, v, read(s.sanitized(), name))
