@@ -1,6 +1,6 @@
 # ab — Proje Rehberi & Mimari Dokümantasyonu
 
-> **Son Güncelleme:** 2026-12-12 • **Aktif Sürüm:** `v0.5.0` (`versionCode = 500`) · **Ana Dal:** `main` (`c661bb1`) · **Lisans:** `GPL-3.0-or-later`
+> **Son Güncelleme:** 2026-12-12 • **Aktif Sürüm:** `v0.5.1` (`versionCode = 501`) · **Ana Dal:** `main` (`9f0aec0`) · **Lisans:** `GPL-3.0-or-later`
 
 ---
 
