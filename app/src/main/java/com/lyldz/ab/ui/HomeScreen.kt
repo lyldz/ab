@@ -84,6 +84,7 @@ import com.lyldz.ab.BuildConfig
 import com.lyldz.ab.R
 import com.lyldz.ab.core.baseGoalMl
 import com.lyldz.ab.core.canAdd
+import com.lyldz.ab.core.DayStat
 import androidx.compose.ui.draw.alpha
 import com.lyldz.ab.core.nextPlan
 import com.lyldz.ab.core.paceMl
@@ -98,6 +99,7 @@ import com.lyldz.ab.data.BEVERAGE_SPARKLING
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -123,6 +125,12 @@ fun HomeScreen(
     onOpenProfile: () -> Unit = onOpenSettings,
     hintsShown: Int = MAX_HINTS,
     onHintCount: (Int) -> Unit = {},
+    calendarStats: List<DayStat> = emptyList(),
+    calendarMonth: YearMonth = YearMonth.now(),
+    calendarSelectedDate: LocalDate = LocalDate.now(),
+    calendarSelectedEntries: List<Intake> = emptyList(),
+    onCalendarMonthChange: (YearMonth) -> Unit = {},
+    onCalendarDaySelect: (LocalDate) -> Unit = {},
 ) {
     val s = today.settings
     val context = LocalContext.current
@@ -347,6 +355,17 @@ fun HomeScreen(
                     // uzun basmayı keşfettirmek için geçici ok işaretli ipucu (ilk birkaç açılışta, bir kez uzun basınca kalkar)
                     HintHost(hintVisible, stringResource(R.string.hint_long_press), Modifier.align(Alignment.TopCenter).offset(y = (-54).dp))
                 }
+
+                HomeCalendarArea(
+                    month = calendarMonth,
+                    stats = calendarStats,
+                    selectedDay = calendarSelectedDate,
+                    entries = calendarSelectedEntries,
+                    today = LocalDate.now(),
+                    unit = s.unit,
+                    onMonthChange = onCalendarMonthChange,
+                    onSelectDay = onCalendarDaySelect,
+                )
             }
             // düğmeleri kapatmayan, 1.8 sn'de kaybolan ince üst geri-al hapı
             val currentUndo = undoBanner

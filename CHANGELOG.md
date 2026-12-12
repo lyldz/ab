@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 ### Added
-- Geçmiş ekranına aylık takvim: gün toplamları, hedefe ulaşma işaretleri ve aylık hedef günü sayısı.
+- Ana ekrana entegre aylık takvim: gün toplamları, erişilebilir hedef rozeti, seçili günün kayıtları ve aylık toplam/hedef günü/ortalama özeti.
 
 ## [0.4.0] - 2026-12-12
 ### Added

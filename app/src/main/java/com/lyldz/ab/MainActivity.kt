@@ -189,6 +189,10 @@ private fun AbContent(
         }
         val snackbar = remember { SnackbarHostState() }
         val unit = t.settings.unit
+        val calendarMonth by vm.historyMonth.collectAsStateWithLifecycle()
+        val calendarStats by vm.historyMonthStats.collectAsStateWithLifecycle()
+        val calendarSelectedDate by vm.calendarSelectedDate.collectAsStateWithLifecycle()
+        val calendarSelectedEntries by vm.calendarSelectedEntries.collectAsStateWithLifecycle()
         val capMsg = stringResource(R.string.cap_reached, "%s")
         LaunchedEffect(vm, unit, capMsg) {
             vm.capReached.collect { cap ->
@@ -219,6 +223,12 @@ private fun AbContent(
                             onOpenProfile = { showProfile = true },
                             hintsShown = t.settings.longPressHints,
                             onHintCount = vm::setHintCount,
+                            calendarStats = calendarStats,
+                            calendarMonth = calendarMonth,
+                            calendarSelectedDate = calendarSelectedDate,
+                            calendarSelectedEntries = calendarSelectedEntries,
+                            onCalendarMonthChange = vm::setHistoryMonth,
+                            onCalendarDaySelect = vm::selectCalendarDay,
                         )
                             1 -> {
                                 val stats by vm.stats.collectAsStateWithLifecycle()

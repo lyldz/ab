@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lyldz.ab.AbApp
 import com.lyldz.ab.core.DayStat
+import com.lyldz.ab.core.calendarMonthRange
 import com.lyldz.ab.core.isValidIntakeMl
 import com.lyldz.ab.core.msUntilNextMidnight
 import com.lyldz.ab.core.streakDays
@@ -98,18 +99,32 @@ class MainViewModel(private val app: AbApp) : ViewModel() {
     val historyMonthStats: StateFlow<List<DayStat>> =
         combine(historyMonth, date) { month, today -> month to today }
             .flatMapLatest { (month, today) ->
-                if (month > YearMonth.from(today)) {
+                val range = calendarMonthRange(month, today)
+                if (range == null) {
                     flowOf(emptyList<DayStat>())
                 } else {
-                    val end = minOf(month.atEndOfMonth(), today)
-                    val days = ChronoUnit.DAYS.between(month.atDay(1), end).toInt() + 1
-                    app.repo.stats(days, end)
+                    val days = ChronoUnit.DAYS.between(range.first, range.second).toInt() + 1
+                    app.repo.stats(days, range.second)
                 }
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val selectedCalendarDay = MutableStateFlow<LocalDate?>(null)
+    val calendarSelectedDate: StateFlow<LocalDate> =
+        combine(date, selectedCalendarDay) { today, selected -> selected ?: today }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDate.now())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val calendarSelectedEntries: StateFlow<List<Intake>> =
+        calendarSelectedDate.flatMapLatest { day -> app.repo.today(day).map { it.entries } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     fun setHistoryMonth(month: YearMonth) {
         historyMonthOverride.value = month
+    }
+
+    fun selectCalendarDay(day: LocalDate) {
+        if (!day.isAfter(LocalDate.now(app.repo.zoneNow()))) selectedCalendarDay.value = day
     }
 
     fun setHintCount(n: Int) {

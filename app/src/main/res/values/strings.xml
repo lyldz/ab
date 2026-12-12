@@ -268,6 +268,10 @@
     <string name="history_calendar_day_progress">%1$s: %2$s consumed; goal %3$s not reached</string>
     <string name="history_calendar_day_empty">%1$s: no intake recorded</string>
     <string name="history_calendar_no_data">%1$s: no data yet</string>
+    <string name="history_calendar_selected">Selected day</string>
+    <string name="history_month_total_label">Total</string>
+    <string name="history_month_goal_days_label">Goal days</string>
+    <string name="history_month_average_label">Average / logged day</string>
     <string name="over_label">Overflow: +%1$s ml</string>
     <string name="pick_cup_desc">Choose glass size</string>
     <string name="set_reminders">Reminder notifications</string>
