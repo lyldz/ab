@@ -103,6 +103,7 @@ fun SettingsScreen(
     var widgetAmounts by remember { mutableStateOf(s.widgetQuickAmounts) }
     var newWidgetText by remember { mutableStateOf("") }
     var tileToastEnabled by rememberSaveable { mutableStateOf(s.tileToastEnabled) }
+    var enableBeverages by rememberSaveable { mutableStateOf(s.enableBeverages) }
 
     var motionWater by rememberSaveable { mutableStateOf(s.motionWater) }
     var waterWaveAnimation by rememberSaveable { mutableStateOf(s.waterWaveAnimation) }
@@ -153,6 +154,7 @@ fun SettingsScreen(
         cupPresets = s.cupPresets
         widgetAmounts = s.widgetQuickAmounts
         tileToastEnabled = s.tileToastEnabled
+        enableBeverages = s.enableBeverages
         motionWater = s.motionWater
         waterWaveAnimation = s.waterWaveAnimation
         showOverflowEffect = s.showOverflowEffect
@@ -189,6 +191,7 @@ fun SettingsScreen(
         cupPresets = cupPresets,
         widgetQuickAmounts = widgetAmounts,
         tileToastEnabled = tileToastEnabled,
+        enableBeverages = enableBeverages,
         motionWater = motionWater,
         waterWaveAnimation = waterWaveAnimation,
         showOverflowEffect = showOverflowEffect,
@@ -485,6 +488,9 @@ fun SettingsScreen(
             HorizontalDivider(color = Ab.line)
             SwitchRow(stringResource(R.string.set_tile_toast), tileToastEnabled, stringResource(R.string.desc_tile_toast)) {
                 tileToastEnabled = it
+            }
+            SwitchRow(stringResource(R.string.set_enable_beverages), enableBeverages, stringResource(R.string.desc_enable_beverages)) {
+                enableBeverages = it
             }
         }
 

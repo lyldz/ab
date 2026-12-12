@@ -25,6 +25,7 @@ object Backup {
         val s = d.settings.sanitized()
         val settings = JSONObject()
             .put("weightKg", s.weightKg)
+            .put("enableBeverages", s.enableBeverages)
             .put("activity", s.activity.name)
             .put("cupMl", s.cupMl)
             .put("windowStartMin", s.windowStartMin)
@@ -68,7 +69,7 @@ object Backup {
         s.lon?.let { settings.put("lon", it) }
         val intakes = JSONArray()
         d.intakes.sortedBy { it.atMs }.forEach {
-            intakes.put(JSONObject().put("at", it.atMs).put("ml", it.ml).put("src", it.source))
+            intakes.put(JSONObject().put("at", it.atMs).put("ml", it.ml).put("src", it.source).put("beverage", it.beverage))
         }
         val goals = JSONArray()
         d.goals.sortedBy { it.day }.forEach { goals.put(JSONObject().put("day", it.day).put("goal", it.goalMl)) }
@@ -91,6 +92,7 @@ object Backup {
         val place = lat != null && lon != null
         val settings = def.copy(
             weightKg = so.optInt("weightKg", def.weightKg).takeIf { it in MIN_WEIGHT_KG..MAX_WEIGHT_KG } ?: def.weightKg,
+            enableBeverages = so.optBoolean("enableBeverages", def.enableBeverages),
             activity = runCatching { Activity.valueOf(so.optString("activity")) }.getOrDefault(def.activity),
             cupMl = so.optInt("cupMl", def.cupMl).takeIf(::isValidCupMl) ?: def.cupMl,
             windowStartMin = if (windowOk) start else def.windowStartMin,
@@ -141,7 +143,12 @@ object Backup {
                 val at = o.optLong("at", 0L)
                 val ml = o.optInt("ml", 0)
                 if (at <= 0L || ml !in 1..5000) continue
-                intakes += Intake(atMs = at, ml = ml, source = o.optInt("src", SOURCE_APP).takeIf { it in 0..3 } ?: SOURCE_APP)
+                intakes += Intake(
+                    atMs = at,
+                    ml = ml,
+                    source = o.optInt("src", SOURCE_APP).takeIf { it in 0..3 } ?: SOURCE_APP,
+                    beverage = o.optInt("beverage", BEVERAGE_WATER).takeIf { it in 0..3 } ?: BEVERAGE_WATER,
+                )
             }
         }
         val goals = mutableListOf<DayGoal>()

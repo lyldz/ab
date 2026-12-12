@@ -167,7 +167,7 @@ private fun AbContent(
                 } else {
                     when (tab) {
                         0 -> HomeScreen(
-                            t, nowMin, vm::add, vm::undo,
+                            t, nowMin, onAdd = { ml, beverage -> vm.add(ml, beverage) }, vm::undo,
                             onDelete = vm::delete, onRestore = vm::restore, onEdit = vm::edit,
                             onSetCup = { vm.saveSettings(t.settings.copy(cupMl = it)) },
                             onSetPresets = { vm.saveSettings(t.settings.copy(cupPresets = it)) },

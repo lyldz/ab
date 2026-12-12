@@ -136,17 +136,32 @@ object Updater {
         }
     }.getOrNull()
 
-    /** İndirilen APK'nın imzası kurulu uygulamayla aynı mı (Android 9+; eskilerde sistem yükleyici denetler). */
+    /** İndirilen APK'nın imzası kurulu uygulamayla aynı mı; imza veya sertifika bilgisi yoksa güvenli biçimde başarısız sayar. */
     fun signatureMatches(ctx: Context, apk: File): Boolean {
-        if (Build.VERSION.SDK_INT < 28) return true
         return runCatching {
             val pm = ctx.packageManager
-            val flag = PackageManager.GET_SIGNING_CERTIFICATES
-            val archive = pm.getPackageArchiveInfo(apk.path, flag)?.signingInfo?.apkContentsSigners ?: return true
-            val own = pm.getPackageInfo(ctx.packageName, flag).signingInfo?.apkContentsSigners ?: return true
-            archive.map { it.toCharsString() }.toSet() == own.map { it.toCharsString() }.toSet()
-        }.getOrDefault(true)
+            if (Build.VERSION.SDK_INT >= 28) {
+                val archive = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
+                    ?.signingInfo?.apkContentsSigners
+                    ?.map { it.toCharsString() }
+                    ?.toSet()
+                val own = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                    .signingInfo?.apkContentsSigners
+                    ?.map { it.toCharsString() }
+                    ?.toSet()
+                signingCertificatesMatch(archive, own)
+            } else {
+                val archive = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)
+                    ?.signatures?.map { it.toCharsString() }?.toSet()
+                val own = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES)
+                    .signatures?.map { it.toCharsString() }?.toSet()
+                signingCertificatesMatch(archive, own)
+            }
+        }.getOrDefault(false)
     }
+
+    internal fun signingCertificatesMatch(archive: Set<String>?, own: Set<String>?): Boolean =
+        !archive.isNullOrEmpty() && !own.isNullOrEmpty() && archive == own
 
     /** APK'yı önbelleğe indirir ve doğrular; [onProgress] 0..1 (boyut bilinmiyorsa -1). */
     suspend fun download(ctx: Context, info: UpdateInfo, onProgress: (Float) -> Unit): DownloadResult = withContext(Dispatchers.IO) {

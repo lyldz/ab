@@ -47,7 +47,7 @@ Plan ayrıntısı yalnızca uygulamanın içinde görünür.
 Reklam, analytics, Firebase, Google Play Services, hesap/giriş, sabit saatli spam bildirim, hedef dolduktan sonra bildirim, suçlayıcı pop-up, hatırlatma dışı amaçla pil muafiyeti isteme.
 
 ## Teknik (benim seçimlerim)
-Kotlin + Jetpack Compose + Material 3, minSdk 26, compile/target SDK 34 (sunucu SDK'sı), AGP 8.7, Gradle 8.11.1. Faz 1'de Room, DataStore, Hilt, Glance (widget). Lisans GPL-3.0-or-later. Repo: lyldz/ab (public). Paket: com.lyldz.ab. Diller: tr, en.
+Kotlin + Jetpack Compose + Material 3, minSdk 26, compile/target SDK 34 (sunucu SDK'sı), AGP 8.7.3, Gradle 8.14.3. Faz 1'de Room, DataStore, Hilt, Glance (widget). Lisans GPL-3.0-or-later. Repo: lyldz/ab (public). Paket: com.lyldz.ab. Diller: tr, en.
 
 ## Sonraya kalanlar
 Health Connect, Wear OS, rozet/seri, içecek türleri, Ramazan modu, Hızlı Ayarlar kutucuğu. Bunlar bu konuşmada istenmedi.

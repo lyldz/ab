@@ -52,4 +52,12 @@ class UpdaterTest {
         assertNull(Updater.parseRelease("""{"tag_name":"v1","assets":[]}"""))
         assertNull(Updater.parseRelease("not json"))
     }
+
+    @Test fun signatureValidationFailsForMissingOrMismatchedCertificates() {
+        assertFalse(Updater.signingCertificatesMatch(null, setOf("own")))
+        assertFalse(Updater.signingCertificatesMatch(emptySet(), setOf("own")))
+        assertFalse(Updater.signingCertificatesMatch(setOf("apk"), setOf("own")))
+        assertFalse(Updater.signingCertificatesMatch(setOf("apk"), null))
+        assertTrue(Updater.signingCertificatesMatch(setOf("same"), setOf("same")))
+    }
 }

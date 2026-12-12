@@ -20,6 +20,7 @@ data class Intake(
     val atMs: Long,
     val ml: Int,
     @ColumnInfo(defaultValue = "0") val source: Int = SOURCE_APP,
+    @ColumnInfo(defaultValue = "0") val beverage: Int = BEVERAGE_WATER,
 )
 
 /** O günün hedefinin anlık görüntüsü: istatistikte "hedefe ulaşıldı mı" geçmiş hedefe göre hesaplanır. */
@@ -30,6 +31,17 @@ const val SOURCE_APP = 0
 const val SOURCE_NOTIFICATION = 1
 const val SOURCE_WIDGET = 2
 const val SOURCE_TILE = 3
+
+const val BEVERAGE_WATER = 0
+const val BEVERAGE_TEA = 1
+const val BEVERAGE_COFFEE = 2
+const val BEVERAGE_SPARKLING = 3
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE intake ADD COLUMN beverage INTEGER NOT NULL DEFAULT 0")
+    }
+}
 
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -57,8 +69,8 @@ interface IntakeDao {
     @Query("SELECT * FROM day_goal WHERE day >= :from")
     fun observeGoals(from: String): Flow<List<DayGoal>>
 
-    @Query("UPDATE intake SET ml = :ml, atMs = :atMs WHERE id = :id")
-    suspend fun update(id: Long, ml: Int, atMs: Long)
+    @Query("UPDATE intake SET ml = :ml, atMs = :atMs, beverage = :beverage WHERE id = :id")
+    suspend fun update(id: Long, ml: Int, atMs: Long, beverage: Int)
 
     @Query("SELECT * FROM intake WHERE id = :id")
     suspend fun byId(id: Long): Intake?
@@ -87,7 +99,7 @@ interface IntakeDao {
 }
 
 // Şema app/schemas altına dışa aktarılır; sürüm artınca yeni JSON da commit edilir.
-@Database(entities = [Intake::class, DayGoal::class], version = 3, exportSchema = true)
+@Database(entities = [Intake::class, DayGoal::class], version = 4, exportSchema = true)
 abstract class AbDb : RoomDatabase() {
     abstract fun intake(): IntakeDao
 }

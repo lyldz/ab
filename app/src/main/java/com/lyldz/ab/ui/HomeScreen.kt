@@ -55,6 +55,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -90,6 +91,10 @@ import com.lyldz.ab.core.roundTo10
 import com.lyldz.ab.core.tempExtraMl
 import com.lyldz.ab.data.AbRepository
 import com.lyldz.ab.data.Intake
+import com.lyldz.ab.data.BEVERAGE_WATER
+import com.lyldz.ab.data.BEVERAGE_TEA
+import com.lyldz.ab.data.BEVERAGE_COFFEE
+import com.lyldz.ab.data.BEVERAGE_SPARKLING
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -104,11 +109,11 @@ private var hintShownThisRun = false
 fun HomeScreen(
     today: AbRepository.Today,
     nowMin: Int,
-    onAdd: (Int) -> Unit,
+    onAdd: (Int, Int) -> Unit,
     onUndo: () -> Unit,
     onDelete: (Intake) -> Unit,
     onRestore: (Intake) -> Unit,
-    onEdit: (Intake, Int, Int) -> Unit,
+    onEdit: (Intake, Int, Int, Int) -> Unit,
     onSetCup: (Int) -> Unit,
     onSetPresets: (List<Int>) -> Unit = {},
     openCustom: Boolean = false,
@@ -160,8 +165,8 @@ fun HomeScreen(
     }
 
     // Asıl denetim repository'de; burada yalnızca "Eklendi" geri-al hapını göstermemek ve düğmeyi sönükleştirmek için bakılır.
-    fun add(ml: Int) {
-        onAdd(ml)
+    fun add(ml: Int, beverage: Int = BEVERAGE_WATER) {
+        onAdd(ml, beverage)
         if (!canAdd(today.drankMl, ml, today.capMl)) return
         showUndo(context.getString(R.string.added_vol, fmtVol(ml, s.unit)), onUndo)
     }
@@ -391,8 +396,9 @@ fun HomeScreen(
             current = s.cupMl,
             presets = s.cupPresets,
             unit = s.unit,
+            enableBeverages = s.enableBeverages,
             onDismiss = { cupDialog = false },
-            onPick = { cupDialog = false; onSetCup(it); add(it) },
+            onPick = { ml, beverage -> cupDialog = false; onSetCup(ml); add(ml, beverage) },
             onSavePresets = onSetPresets,
         )
     }
@@ -400,7 +406,8 @@ fun HomeScreen(
     editing?.let { e ->
         EditDialog(
             e, onDismiss = { editing = null },
-            onSave = { ml, minute -> editing = null; onEdit(e, ml, minute) },
+            enableBeverages = s.enableBeverages,
+            onSave = { ml, minute, beverage -> editing = null; onEdit(e, ml, minute, beverage) },
             onDelete = {
                 editing = null
                 onDelete(e)
@@ -414,9 +421,16 @@ private fun minuteOfDay(atMs: Long): Int =
     Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()).let { it.hour * 60 + it.minute }
 
 @Composable
-private fun EditDialog(e: Intake, onDismiss: () -> Unit, onSave: (Int, Int) -> Unit, onDelete: () -> Unit) {
+private fun EditDialog(
+    e: Intake,
+    enableBeverages: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (Int, Int, Int) -> Unit,
+    onDelete: () -> Unit,
+) {
     var text by remember { mutableStateOf(e.ml.toString()) }
     var minute by remember { mutableIntStateOf(minuteOfDay(e.atMs)) }
+    var beverage by remember { mutableIntStateOf(e.beverage) }
     val ml = text.toIntOrNull()?.takeIf { it in 1..5000 }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -436,12 +450,13 @@ private fun EditDialog(e: Intake, onDismiss: () -> Unit, onSave: (Int, Int) -> U
                     stringResource(R.string.earlier), stringResource(R.string.later),
                     { minute = (minute - 5).coerceIn(0, 1439) }, { minute = (minute + 5).coerceIn(0, 1439) },
                 )
+                if (enableBeverages) BeverageChips(selected = beverage, onSelect = { beverage = it })
                 TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                     Text(stringResource(R.string.menu_delete))
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { ml?.let { onSave(it, minute) } }, enabled = ml != null) { Text(stringResource(R.string.save)) } },
+        confirmButton = { TextButton(onClick = { ml?.let { onSave(it, minute, beverage) } }, enabled = ml != null) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -635,17 +650,39 @@ private fun ProfileIcon(color: Color) {
 
 private fun customCupMl(text: String): Int? = text.toIntOrNull()?.takeIf { it in 50..2000 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BeverageChips(selected: Int, onSelect: (Int) -> Unit) {
+    val choices = listOf(
+        BEVERAGE_WATER to R.string.beverage_water,
+        BEVERAGE_TEA to R.string.beverage_tea,
+        BEVERAGE_COFFEE to R.string.beverage_coffee,
+        BEVERAGE_SPARKLING to R.string.beverage_sparkling,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { (beverage, label) ->
+            FilterChip(
+                selected = selected == beverage,
+                onClick = { onSelect(beverage) },
+                label = { Text(stringResource(label)) },
+            )
+        }
+    }
+}
+
 @Composable
 private fun CupDialog(
     current: Int,
     presets: List<Int>,
     unit: Int,
+    enableBeverages: Boolean,
     onDismiss: () -> Unit,
-    onPick: (Int) -> Unit,
+    onPick: (Int, Int) -> Unit,
     onSavePresets: (List<Int>) -> Unit,
 ) {
     var custom by remember { mutableStateOf("") }
     var list by remember(presets) { mutableStateOf(presets) }
+    var beverage by remember { mutableIntStateOf(BEVERAGE_WATER) }
     val customMl = customCupMl(custom)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -658,10 +695,13 @@ private fun CupDialog(
                 custom = custom,
                 onCustom = { custom = it },
                 onList = { list = it; onSavePresets(it) },
-                onPick = onPick,
+                enableBeverages = enableBeverages,
+                beverage = beverage,
+                onBeverage = { beverage = it },
+                onPick = { ml -> onPick(ml, beverage) },
             )
         },
-        confirmButton = { TextButton(onClick = { customMl?.let(onPick) }, enabled = customMl != null) { Text(stringResource(R.string.cup_set)) } },
+        confirmButton = { TextButton(onClick = { customMl?.let { onPick(it, beverage) } }, enabled = customMl != null) { Text(stringResource(R.string.cup_set)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -673,6 +713,9 @@ internal fun CupDialogContent(
     current: Int,
     list: List<Int>,
     unit: Int,
+    enableBeverages: Boolean = false,
+    beverage: Int = BEVERAGE_WATER,
+    onBeverage: (Int) -> Unit = {},
     custom: String,
     onCustom: (String) -> Unit,
     onList: (List<Int>) -> Unit,
@@ -680,6 +723,7 @@ internal fun CupDialogContent(
 ) {
     val customMl = customCupMl(custom)
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (enableBeverages) BeverageChips(selected = beverage, onSelect = onBeverage)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             list.forEach { ml ->
                 val selected = ml == current
