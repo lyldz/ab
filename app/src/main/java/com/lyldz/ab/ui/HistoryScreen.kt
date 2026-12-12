@@ -110,7 +110,7 @@ fun HistoryScreen(
             unit = unit,
             onPreviousMonth = { onCalendarMonthChange(calendarMonth.minusMonths(1)) },
             onNextMonth = { onCalendarMonthChange(calendarMonth.plusMonths(1)) },
-            onSelectDay = if (onAddForDay == null) null else { addingDay = it },
+            onSelectDay = if (onAddForDay == null) null else { day -> addingDay = day },
         )
         // yalnızca kayıt olan günler ve bugün; yeni kullanıcıya 29 boş kart gösterilmez
         val shown = stats.filter { it.ml > 0 || it.day == today }.asReversed()
