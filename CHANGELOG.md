@@ -2,6 +2,10 @@
 
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
+## [0.5.1] - 2026-12-12
+### Changed
+- v0.5.1 sürüm meta verileri ve mağaza sürüm notları güncellendi.
+
 ## [0.5.0] - 2026-12-12
 ### Added
 - Ana ekrana entegre aylık takvim: gün toplamları, erişilebilir hedef rozeti, seçili günün kayıtları ve aylık toplam/hedef günü/ortalama özeti (günlük ortalama kayıtsız günleri sıfır sayar).
