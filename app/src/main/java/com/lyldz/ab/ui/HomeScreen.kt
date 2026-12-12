@@ -356,16 +356,6 @@ fun HomeScreen(
                     HintHost(hintVisible, stringResource(R.string.hint_long_press), Modifier.align(Alignment.TopCenter).offset(y = (-54).dp))
                 }
 
-                HomeCalendarArea(
-                    month = calendarMonth,
-                    stats = calendarStats,
-                    selectedDay = calendarSelectedDate,
-                    entries = calendarSelectedEntries,
-                    today = LocalDate.now(),
-                    unit = s.unit,
-                    onMonthChange = onCalendarMonthChange,
-                    onSelectDay = onCalendarDaySelect,
-                )
             }
             // düğmeleri kapatmayan, 1.8 sn'de kaybolan ince üst geri-al hapı
             val currentUndo = undoBanner

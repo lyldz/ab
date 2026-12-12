@@ -15,10 +15,20 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
@@ -110,6 +120,107 @@ private fun reducedMotionEnabled(): Boolean {
 }
 
 @Composable
+private fun TodayContent(
+    t: com.lyldz.ab.data.AbRepository.Today,
+    vm: MainViewModel,
+    nowMin: Int,
+    openCustom: Boolean,
+    onCustomConsumed: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenProfile: () -> Unit,
+) {
+    HomeScreen(
+        t,
+        nowMin,
+        onAdd = { ml, beverage -> vm.add(ml, beverage) },
+        onUndo = vm::undo,
+        onDelete = vm::delete,
+        onRestore = vm::restore,
+        onEdit = vm::edit,
+        onSetCup = { vm.saveSettings(t.settings.copy(cupMl = it)) },
+        onSetPresets = { vm.saveSettings(t.settings.copy(cupPresets = it)) },
+        openCustom = openCustom,
+        onCustomConsumed = onCustomConsumed,
+        streak = vm.streak.collectAsStateWithLifecycle().value,
+        onOpenSettings = onOpenSettings,
+        onOpenProfile = onOpenProfile,
+        hintsShown = t.settings.longPressHints,
+        onHintCount = vm::setHintCount,
+    )
+}
+
+@Composable
+private fun SettingsContent(
+    t: com.lyldz.ab.data.AbRepository.Today,
+    vm: MainViewModel,
+    onBack: () -> Unit,
+    onOpenProfile: () -> Unit,
+) {
+    SettingsScreen(
+        t.settings,
+        onSave = vm::saveSettings,
+        onReset = vm::resetSettings,
+        onOpenProfile = onOpenProfile,
+        capMl = t.capMl,
+        onBack = onBack,
+    )
+}
+
+@Composable
+private fun LeftHistoryCharts(
+    vm: MainViewModel,
+    leftTab: Int,
+    onLeftTab: (Int) -> Unit,
+    unit: Int,
+    onBack: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.statusBarsPadding().fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterChip(
+                selected = leftTab == 0,
+                onClick = { onLeftTab(0) },
+                label = { Text(stringResource(R.string.nav_history)) },
+                modifier = Modifier.weight(1f),
+            )
+            FilterChip(
+                selected = leftTab == 1,
+                onClick = { onLeftTab(1) },
+                label = { Text(stringResource(R.string.nav_stats)) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxSize()) {
+            if (leftTab == 0) {
+                HistoryScreen(
+                    stats = vm.history.collectAsStateWithLifecycle().value,
+                    calendarStats = vm.historyMonthStats.collectAsStateWithLifecycle().value,
+                    calendarMonth = vm.historyMonth.collectAsStateWithLifecycle().value,
+                    onCalendarMonthChange = vm::setHistoryMonth,
+                    onBack = onBack,
+                    defaultCupMl = vm.today.collectAsStateWithLifecycle().value?.settings?.cupMl ?: 200,
+                    unit = unit,
+                    onAddForDay = vm::addForDay,
+                )
+            } else {
+                val stats by vm.stats.collectAsStateWithLifecycle()
+                val days by vm.periodDays.collectAsStateWithLifecycle()
+                StatsScreen(
+                    stats = stats,
+                    days = days,
+                    onDays = vm::setPeriod,
+                    onBack = onBack,
+                    unit = unit,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun AbRoot(openCustom: Boolean, onCustomConsumed: () -> Unit) {
     val app = LocalContext.current.applicationContext as AbApp
     val vm: MainViewModel = viewModel(factory = viewModelFactory { initializer { MainViewModel(app) } })
@@ -168,14 +279,15 @@ private fun AbContent(
                 nowMin = currentMin()
             }
         }
-        var tab by rememberSaveable { mutableIntStateOf(0) } // 0 bugün, 1 grafikler, 2 geçmiş, 3 ayarlar
+        var tab by rememberSaveable { mutableIntStateOf(1) } // 0 geçmiş/grafikler, 1 bugün, 2 ayarlar
+        var leftTab by rememberSaveable { mutableIntStateOf(0) } // 0 geçmiş, 1 grafikler
         var showProfile by rememberSaveable { mutableStateOf(false) }
-        val pagerState = rememberPagerState(initialPage = tab, pageCount = { 4 })
+        val pagerState = rememberPagerState(initialPage = tab, pageCount = { 3 })
         val reducedMotion = reducedMotionEnabled()
         LaunchedEffect(openCustom) {
             if (openCustom) {
                 showProfile = false
-                tab = 0
+                tab = 1
             }
         }
         LaunchedEffect(tab) {
@@ -189,10 +301,6 @@ private fun AbContent(
         }
         val snackbar = remember { SnackbarHostState() }
         val unit = t.settings.unit
-        val calendarMonth by vm.historyMonth.collectAsStateWithLifecycle()
-        val calendarStats by vm.historyMonthStats.collectAsStateWithLifecycle()
-        val calendarSelectedDate by vm.calendarSelectedDate.collectAsStateWithLifecycle()
-        val calendarSelectedEntries by vm.calendarSelectedEntries.collectAsStateWithLifecycle()
         val capMsg = stringResource(R.string.cap_reached, "%s")
         LaunchedEffect(vm, unit, capMsg) {
             vm.capReached.collect { cap ->
@@ -205,62 +313,45 @@ private fun AbContent(
                 if (showProfile) {
                     ProfileScreen(t.settings, onSave = vm::saveSettings, onBack = { showProfile = false })
                 } else {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                        userScrollEnabled = false,
-                    ) { page ->
-                        when (page) {
-                            0 -> HomeScreen(
-                            t, nowMin, onAdd = { ml, beverage -> vm.add(ml, beverage) }, vm::undo,
-                            onDelete = vm::delete, onRestore = vm::restore, onEdit = vm::edit,
-                            onSetCup = { vm.saveSettings(t.settings.copy(cupMl = it)) },
-                            onSetPresets = { vm.saveSettings(t.settings.copy(cupPresets = it)) },
-                            openCustom = openCustom,
-                            onCustomConsumed = onCustomConsumed,
-                            streak = vm.streak.collectAsStateWithLifecycle().value,
-                            onOpenSettings = { tab = 3 },
-                            onOpenProfile = { showProfile = true },
-                            hintsShown = t.settings.longPressHints,
-                            onHintCount = vm::setHintCount,
-                            calendarStats = calendarStats,
-                            calendarMonth = calendarMonth,
-                            calendarSelectedDate = calendarSelectedDate,
-                            calendarSelectedEntries = calendarSelectedEntries,
-                            onCalendarMonthChange = vm::setHistoryMonth,
-                            onCalendarDaySelect = vm::selectCalendarDay,
-                        )
-                            1 -> {
-                                val stats by vm.stats.collectAsStateWithLifecycle()
-                                val days by vm.periodDays.collectAsStateWithLifecycle()
-                                StatsScreen(stats, days, vm::setPeriod, onBack = { tab = 0 }, unit = t.settings.unit)
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        if (maxWidth >= 840.dp) {
+                            Row(Modifier.fillMaxSize()) {
+                                Box(Modifier.weight(1f).fillMaxSize()) {
+                                    LeftHistoryCharts(vm, leftTab, onLeftTab = { leftTab = it }, unit) { tab = 1 }
+                                }
+                                VerticalDivider(color = com.lyldz.ab.ui.theme.Ab.line)
+                                Box(Modifier.weight(2f).fillMaxSize()) {
+                                    TodayContent(t, vm, nowMin, openCustom, onCustomConsumed) { tab = 2 } { showProfile = true }
+                                }
+                                VerticalDivider(color = com.lyldz.ab.ui.theme.Ab.line)
+                                Box(Modifier.weight(1f).fillMaxSize()) {
+                                    SettingsContent(t, vm, onBack = { tab = 1 }) { showProfile = true }
+                                }
                             }
-                            2 -> HistoryScreen(
-                                stats = vm.history.collectAsStateWithLifecycle().value,
-                                calendarStats = vm.historyMonthStats.collectAsStateWithLifecycle().value,
-                                calendarMonth = vm.historyMonth.collectAsStateWithLifecycle().value,
-                                onCalendarMonthChange = vm::setHistoryMonth,
-                                onBack = { tab = 0 },
-                                defaultCupMl = t.settings.cupMl,
-                                unit = t.settings.unit,
-                                onAddForDay = vm::addForDay,
-                            )
-                            else -> SettingsScreen(
-                                t.settings,
-                                onSave = vm::saveSettings,
-                                onReset = vm::resetSettings,
-                                onOpenProfile = { showProfile = true },
-                                capMl = t.capMl,
-                                onBack = { tab = 0 },
-                            )
+                        } else {
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxSize(),
+                                userScrollEnabled = false,
+                            ) { page ->
+                                when (page) {
+                                    0 -> LeftHistoryCharts(vm, leftTab, onLeftTab = { leftTab = it }, unit) { tab = 1 }
+                                    1 -> TodayContent(t, vm, nowMin, openCustom, onCustomConsumed) { tab = 2 } { showProfile = true }
+                                    else -> SettingsContent(t, vm, onBack = { tab = 1 }) { showProfile = true }
+                                }
+                            }
                         }
                     }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
             }
-            BottomBar(tab) {
-                showProfile = false
-                tab = it
+            BoxWithConstraints {
+                if (maxWidth < 840.dp) {
+                    BottomBar(tab) {
+                        showProfile = false
+                        tab = it
+                    }
+                }
             }
         }
     }
