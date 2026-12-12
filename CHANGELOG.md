@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 ### Added
-- Ana ekrana entegre aylık takvim: gün toplamları, erişilebilir hedef rozeti, seçili günün kayıtları ve aylık toplam/hedef günü/ortalama özeti.
+- Ana ekrana entegre aylık takvim: gün toplamları, erişilebilir hedef rozeti, seçili günün kayıtları ve aylık toplam/hedef günü/ortalama özeti (günlük ortalama kayıtsız günleri sıfır sayar).
 
 ## [0.4.0] - 2026-12-12
 ### Added

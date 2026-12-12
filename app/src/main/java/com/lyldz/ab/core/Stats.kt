@@ -11,7 +11,7 @@ data class DayStat(val day: LocalDate, val ml: Int, val goalMl: Int) {
 
 data class StatSummary(val avgMl: Int, val reachedDays: Int, val recordedDays: Int, val best: DayStat?)
 
-data class MonthSummary(val totalMl: Int, val avgMl: Int, val reachedDays: Int, val recordedDays: Int)
+data class MonthSummary(val totalMl: Int, val avgMl: Int, val reachedDays: Int)
 
 /** Calendar range for [month], clipped at [through]; future months have no range. */
 fun calendarMonthRange(month: YearMonth, through: LocalDate): Pair<LocalDate, LocalDate>? {
@@ -53,15 +53,14 @@ fun summarize(stats: List<DayStat>): StatSummary {
     )
 }
 
-/** Monthly totals preserve the existing average semantics: only days with recorded intake count. */
+/** Daily average uses every elapsed calendar day, including days with no intake record. */
 fun summarizeMonth(stats: List<DayStat>): MonthSummary {
     val recorded = stats.filter { it.ml > 0 }
     val total = stats.sumOf { it.ml }
     return MonthSummary(
         totalMl = total,
-        avgMl = if (recorded.isEmpty()) 0 else total / recorded.size,
+        avgMl = if (stats.isEmpty()) 0 else total / stats.size,
         reachedDays = recorded.count { it.reached },
-        recordedDays = recorded.size,
     )
 }
 

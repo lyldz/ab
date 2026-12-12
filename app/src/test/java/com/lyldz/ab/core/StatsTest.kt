@@ -65,7 +65,7 @@ class StatsTest {
     }
 
     @Test
-    fun monthlySummaryIncludesEmptyDaysInCalendarButAveragesRecordedDaysOnly() {
+    fun monthlySummaryIncludesNoRecordDaysInDailyAverage() {
         val start = LocalDate.of(2026, 6, 1)
         val stats = listOf(
             DayStat(start, 2000, 2000),
@@ -74,10 +74,10 @@ class StatsTest {
         )
         val summary = summarizeMonth(stats)
         assertEquals(3000, summary.totalMl)
-        assertEquals(1500, summary.avgMl)
+        assertEquals(1000, summary.avgMl)
         assertEquals(1, summary.reachedDays)
-        assertEquals(2, summary.recordedDays)
-        assertEquals(MonthSummary(0, 0, 0, 0), summarizeMonth(listOf(DayStat(start, 0, 2000))))
+        assertEquals(MonthSummary(0, 0, 0), summarizeMonth(listOf(DayStat(start, 0, 2000))))
+        assertEquals(MonthSummary(0, 0, 0), summarizeMonth(emptyList()))
     }
 
     @Test

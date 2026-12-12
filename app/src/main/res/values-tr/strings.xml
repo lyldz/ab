@@ -271,7 +271,7 @@
     <string name="history_calendar_selected">Seçili gün</string>
     <string name="history_month_total_label">Toplam</string>
     <string name="history_month_goal_days_label">Hedef günü</string>
-    <string name="history_month_average_label">Ortalama / kayıtlı gün</string>
+    <string name="history_month_average_label">Günlük ortalama</string>
     <string name="over_label">Taşan: +%1$s ml</string>
     <string name="pick_cup_desc">Bardak ölçüsü seç</string>
     <string name="set_reminders">Hatırlatma bildirimleri</string>
