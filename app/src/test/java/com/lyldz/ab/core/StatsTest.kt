@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 class StatsTest {
@@ -36,17 +37,51 @@ class StatsTest {
         val d = LocalDate.of(2026, 6, 1)
         val stats = listOf(DayStat(d, 2000, 2000), DayStat(d.plusDays(1), 0, 2000), DayStat(d.plusDays(2), 1000, 2000))
         val sum = summarize(stats)
+        assertEquals(3000, sum.totalMl)
         assertEquals(1500, sum.avgMl)
         assertEquals(1, sum.reachedDays)
         assertEquals(2, sum.recordedDays)
+        assertEquals(50, sum.goalRatePct)
         assertEquals(2000, sum.best!!.ml)
     }
 
     @Test fun emptySummary() {
         val sum = summarize(listOf(DayStat(LocalDate.of(2026, 6, 1), 0, 2000)))
+        assertEquals(0, sum.totalMl)
         assertEquals(0, sum.avgMl)
         assertEquals(0, sum.recordedDays)
+        assertEquals(0, sum.goalRatePct)
         assertNull(sum.best)
+    }
+
+    @Test
+    fun calendarMonthRangeClipsCurrentMonthAndRejectsFutureMonth() {
+        val month = YearMonth.of(2026, 6)
+        assertEquals(
+            LocalDate.of(2026, 6, 1) to LocalDate.of(2026, 6, 12),
+            calendarMonthRange(month, LocalDate.of(2026, 6, 12)),
+        )
+        assertEquals(
+            LocalDate.of(2026, 6, 1) to LocalDate.of(2026, 6, 30),
+            calendarMonthRange(month, LocalDate.of(2026, 7, 1)),
+        )
+        assertNull(calendarMonthRange(YearMonth.of(2026, 7), LocalDate.of(2026, 6, 30)))
+    }
+
+    @Test
+    fun monthlySummaryIncludesNoRecordDaysInDailyAverage() {
+        val start = LocalDate.of(2026, 6, 1)
+        val stats = listOf(
+            DayStat(start, 2000, 2000),
+            DayStat(start.plusDays(1), 0, 2000),
+            DayStat(start.plusDays(2), 1000, 2000),
+        )
+        val summary = summarizeMonth(stats)
+        assertEquals(3000, summary.totalMl)
+        assertEquals(1000, summary.avgMl)
+        assertEquals(1, summary.reachedDays)
+        assertEquals(MonthSummary(0, 0, 0), summarizeMonth(listOf(DayStat(start, 0, 2000))))
+        assertEquals(MonthSummary(0, 0, 0), summarizeMonth(emptyList()))
     }
 
     @Test

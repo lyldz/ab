@@ -62,10 +62,10 @@ class SmokeTest {
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor("TODAY'S TIMELINE")
 
-        tap("Charts") // alt gezinme: İstatistik
-        waitFor("7 days")
-        tap("History") // alt gezinme: Geçmiş
+        tap("History") // ana gezinmedeki geçmiş/istatistik alanı
         waitFor("Today")
+        tap("Charts") // geçmiş alanının içindeki segmentli grafikler seçimi
+        waitFor("7 days")
         tap("Settings") // alt gezinme: Ayarlar
         waitFor("Goal & daily schedule")
         tap("Today")

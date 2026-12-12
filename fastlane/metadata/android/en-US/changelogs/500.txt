@@ -1,0 +1,1 @@
+Three-part navigation: History/Charts on the left, Today in the center, and Settings on the right on wide screens.

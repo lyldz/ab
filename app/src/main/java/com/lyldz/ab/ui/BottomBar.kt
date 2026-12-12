@@ -24,7 +24,7 @@ import com.lyldz.ab.R
 import com.lyldz.ab.ui.theme.Ab
 import com.lyldz.ab.ui.theme.AbColors
 
-/** Bugün, Grafikler, Geçmiş, Ayarlar. Simgeler bağımlılıksız, Canvas ile çizilir. */
+/** Geçmiş/Grafikler, Bugün, Ayarlar. Simgeler bağımlılıksız, Canvas ile çizilir. */
 @Composable
 fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
     val colors = NavigationBarItemDefaults.colors(
@@ -37,10 +37,9 @@ fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
     Column {
         HorizontalDivider(color = Ab.line, thickness = 1.dp)
         NavigationBar(containerColor = Ab.card.copy(alpha = 0.96f), tonalElevation = 0.dp) {
-            NavigationBarItem(tab == 0, { onTab(0) }, { DropIcon() }, label = { Text(stringResource(R.string.nav_home)) }, colors = colors)
-            NavigationBarItem(tab == 1, { onTab(1) }, { ChartIcon() }, label = { Text(stringResource(R.string.nav_stats)) }, colors = colors)
-            NavigationBarItem(tab == 2, { onTab(2) }, { ClockIcon() }, label = { Text(stringResource(R.string.nav_history)) }, colors = colors)
-            NavigationBarItem(tab == 3, { onTab(3) }, { PersonIcon() }, label = { Text(stringResource(R.string.settings)) }, colors = colors)
+            NavigationBarItem(tab == 0, { onTab(0) }, { ClockIcon() }, label = { Text(stringResource(R.string.nav_history)) }, colors = colors)
+            NavigationBarItem(tab == 1, { onTab(1) }, { DropIcon() }, label = { Text(stringResource(R.string.nav_home)) }, colors = colors)
+            NavigationBarItem(tab == 2, { onTab(2) }, { PersonIcon() }, label = { Text(stringResource(R.string.settings)) }, colors = colors)
         }
     }
 }

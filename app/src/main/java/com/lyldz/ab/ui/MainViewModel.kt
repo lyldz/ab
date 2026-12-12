@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lyldz.ab.AbApp
 import com.lyldz.ab.core.DayStat
+import com.lyldz.ab.core.calendarMonthRange
 import com.lyldz.ab.core.isValidIntakeMl
 import com.lyldz.ab.core.msUntilNextMidnight
 import com.lyldz.ab.core.streakDays
@@ -25,12 +26,15 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 class MainViewModel(private val app: AbApp) : ViewModel() {
     private val manualDate = MutableStateFlow(LocalDate.now())
@@ -85,6 +89,43 @@ class MainViewModel(private val app: AbApp) : ViewModel() {
         combine(date, app.repo.settings.map { it.historyDays }.distinctUntilChanged()) { d, days -> d to days }
             .flatMapLatest { (d, days) -> app.repo.stats(days, d) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val historyMonthOverride = MutableStateFlow<YearMonth?>(null)
+    val historyMonth: StateFlow<YearMonth> =
+        combine(date, historyMonthOverride) { d, month -> month ?: YearMonth.from(d) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), YearMonth.now())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val historyMonthStats: StateFlow<List<DayStat>> =
+        combine(historyMonth, date) { month, today -> month to today }
+            .flatMapLatest { (month, today) ->
+                val range = calendarMonthRange(month, today)
+                if (range == null) {
+                    flowOf(emptyList<DayStat>())
+                } else {
+                    val days = ChronoUnit.DAYS.between(range.first, range.second).toInt() + 1
+                    app.repo.stats(days, range.second)
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val selectedCalendarDay = MutableStateFlow<LocalDate?>(null)
+    val calendarSelectedDate: StateFlow<LocalDate> =
+        combine(date, selectedCalendarDay) { today, selected -> selected ?: today }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDate.now())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val calendarSelectedEntries: StateFlow<List<Intake>> =
+        calendarSelectedDate.flatMapLatest { day -> app.repo.today(day).map { it.entries } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setHistoryMonth(month: YearMonth) {
+        historyMonthOverride.value = month
+    }
+
+    fun selectCalendarDay(day: LocalDate) {
+        if (!day.isAfter(LocalDate.now(app.repo.zoneNow()))) selectedCalendarDay.value = day
+    }
 
     fun setHintCount(n: Int) {
         viewModelScope.launch { app.repo.setHintCount(n) }

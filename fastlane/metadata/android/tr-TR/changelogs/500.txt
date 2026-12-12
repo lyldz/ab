@@ -1,0 +1,1 @@
+Üç bölmeli gezinme: geniş ekranlarda solda Geçmiş/Grafikler, ortada Bugün ve sağda Ayarlar.

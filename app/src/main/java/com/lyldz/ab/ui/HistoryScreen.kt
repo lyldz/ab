@@ -2,6 +2,8 @@ package com.lyldz.ab.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,20 +46,37 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.lyldz.ab.R
 import com.lyldz.ab.core.DayStat
+import com.lyldz.ab.core.summarize
+import com.lyldz.ab.core.summarizeMonth
+import com.lyldz.ab.data.BEVERAGE_COFFEE
+import com.lyldz.ab.data.BEVERAGE_SPARKLING
+import com.lyldz.ab.data.BEVERAGE_TEA
+import com.lyldz.ab.data.BEVERAGE_WATER
+import com.lyldz.ab.data.Intake
 import com.lyldz.ab.ui.theme.Ab
 import com.lyldz.ab.ui.theme.AbColors
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle as DateTextStyle
+import java.time.temporal.WeekFields
 import java.util.Locale
 
-/** Son 30 günün günlük toplamları, en yeni üstte. Geçmiş günlere unutulan kayıt eklenebilir. */
+/** Geçmiş günlerin takvimi ve günlük toplamları; listedeki aralık ayarlardan yönetilir. */
 @Composable
 fun HistoryScreen(
     stats: List<DayStat>,
+    calendarStats: List<DayStat>,
+    calendarMonth: YearMonth,
+    onCalendarMonthChange: (YearMonth) -> Unit,
     onBack: () -> Unit,
     defaultCupMl: Int = 200,
     unit: Int = UNIT_ML,
@@ -91,6 +111,15 @@ fun HistoryScreen(
                 }
             }
         }
+        HistoryCalendar(
+            month = calendarMonth,
+            stats = calendarStats,
+            today = today,
+            unit = unit,
+            onPreviousMonth = { onCalendarMonthChange(calendarMonth.minusMonths(1)) },
+            onNextMonth = { onCalendarMonthChange(calendarMonth.plusMonths(1)) },
+            onSelectDay = if (onAddForDay == null) null else { day -> addingDay = day },
+        )
         // yalnızca kayıt olan günler ve bugün; yeni kullanıcıya 29 boş kart gösterilmez
         val shown = stats.filter { it.ml > 0 || it.day == today }.asReversed()
         if (shown.none { it.ml > 0 }) Text(stringResource(R.string.history_empty), color = Ab.muted)
@@ -148,6 +177,334 @@ fun HistoryScreen(
                     onAddForDay(day, ml, min)
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun HistoryCalendar(
+    month: YearMonth,
+    stats: List<DayStat>,
+    today: LocalDate,
+    unit: Int,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectDay: ((LocalDate) -> Unit)?,
+    selectedDay: LocalDate? = null,
+    showMonthlySummary: Boolean = false,
+) {
+    val locale = Locale.getDefault()
+    val monthFormatter = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
+    val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale) }
+    val currentMonth = YearMonth.from(today)
+    val statsByDay = remember(stats) { stats.associateBy { it.day } }
+    val reachedDays = remember(stats) { summarize(stats).reachedDays }
+    val firstWeekday = WeekFields.of(locale).firstDayOfWeek
+    val firstOffset = (month.atDay(1).dayOfWeek.value - firstWeekday.value + 7) % 7
+    val dayCount = month.lengthOfMonth()
+    val cellCount = ((firstOffset + dayCount + 6) / 7) * 7
+    val weekdays = (0..6).map { firstWeekday.plus(it.toLong()) }
+    val unitLabel = stringResource(if (unit == UNIT_OZ) R.string.unit_oz else R.string.unit_ml)
+    val previousMonthDescription = stringResource(R.string.history_previous_month)
+    val nextMonthDescription = stringResource(R.string.history_next_month)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Ab.line),
+        elevation = CardDefaults.cardElevation(0.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(
+                    onClick = onPreviousMonth,
+                    modifier = Modifier.heightIn(min = 48.dp).semantics {
+                        contentDescription = previousMonthDescription
+                    },
+                ) {
+                    Text("‹", style = MaterialTheme.typography.headlineSmall)
+                }
+                Text(
+                    month.atDay(1).format(monthFormatter),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ab.strong,
+                    textAlign = TextAlign.Center,
+                )
+                IconButton(
+                    onClick = onNextMonth,
+                    enabled = month < currentMonth,
+                    modifier = Modifier.heightIn(min = 48.dp).semantics {
+                        contentDescription = nextMonthDescription
+                    },
+                ) {
+                    Text("›", style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+            if (showMonthlySummary) {
+                val summary = remember(stats) { summarizeMonth(stats) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CalendarSummaryItem(
+                        value = fmtVol(summary.totalMl, unit),
+                        label = stringResource(R.string.history_month_total_label),
+                        modifier = Modifier.weight(1f),
+                    )
+                    CalendarSummaryItem(
+                        value = summary.reachedDays.toString(),
+                        label = stringResource(R.string.history_month_goal_days_label),
+                        modifier = Modifier.weight(1f),
+                    )
+                    CalendarSummaryItem(
+                        value = fmtVol(summary.avgMl, unit),
+                        label = stringResource(R.string.history_month_average_label),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                Text(
+                    stringResource(R.string.history_calendar_goal_days, reachedDays),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Ab.strong,
+                )
+            }
+            Text(
+                stringResource(R.string.history_calendar_amount_unit, unitLabel),
+                style = MaterialTheme.typography.labelSmall,
+                color = Ab.muted,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                weekdays.forEach { weekday ->
+                    Text(
+                        weekday.getDisplayName(DateTextStyle.SHORT, locale),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Ab.muted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            }
+            (0 until cellCount).chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    week.forEach { index ->
+                        val dayNumber = index - firstOffset + 1
+                        if (dayNumber in 1..dayCount) {
+                            val day = month.atDay(dayNumber)
+                            CalendarDay(
+                                date = day,
+                                stat = statsByDay[day],
+                                today = today,
+                                unit = unit,
+                                formatter = dayFormatter,
+                                onClick = onSelectDay,
+                                selected = day == selectedDay,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            androidx.compose.foundation.layout.Spacer(
+                                Modifier.weight(1f).heightIn(min = 50.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarDay(
+    date: LocalDate,
+    stat: DayStat?,
+    today: LocalDate,
+    unit: Int,
+    formatter: DateTimeFormatter,
+    onClick: ((LocalDate) -> Unit)?,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val reached = stat != null && stat.ml > 0 && stat.reached
+    val dayLabel = date.format(formatter)
+    val description = when {
+        stat == null -> stringResource(R.string.history_calendar_no_data, dayLabel)
+        stat.ml > 0 && stat.reached -> stringResource(R.string.history_calendar_day_reached, dayLabel, fmtVol(stat.ml, unit))
+        stat.ml > 0 -> stringResource(
+            R.string.history_calendar_day_progress,
+            dayLabel,
+            fmtVol(stat.ml, unit),
+            fmtVol(stat.goalMl, unit),
+        )
+        else -> stringResource(R.string.history_calendar_day_empty, dayLabel)
+    }
+    val todayLabel = stringResource(R.string.history_calendar_today)
+    val selectedLabel = stringResource(R.string.history_calendar_selected)
+    val accessibleDescription = listOfNotNull(
+        description,
+        todayLabel.takeIf { date == today },
+        selectedLabel.takeIf { selected },
+    ).joinToString(", ")
+    val shape = RoundedCornerShape(10.dp)
+    val background = when {
+        reached -> MaterialTheme.colorScheme.primaryContainer
+        date == today || selected -> MaterialTheme.colorScheme.surfaceVariant
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val foreground = if (reached) MaterialTheme.colorScheme.onPrimaryContainer else Ab.strong
+    val amountText = stat?.let { fmtVolNum(it.ml, unit) } ?: "–"
+
+    Column(
+        modifier
+            .heightIn(min = 50.dp)
+            .clip(shape)
+            .background(background)
+            .border(
+                width = if (reached || date == today || selected) 1.dp else 0.dp,
+                color = when {
+                    reached || selected -> MaterialTheme.colorScheme.primary
+                    date == today -> AbColors.Aqua1
+                    else -> background
+                },
+                shape = shape,
+            )
+            .then(if (onClick != null && date <= today) Modifier.clickable(role = Role.Button) { onClick(date) } else Modifier)
+            .semantics(mergeDescendants = true) { contentDescription = accessibleDescription }
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Text(
+                date.dayOfMonth.toString(),
+                color = foreground,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (date == today || reached) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+            )
+            if (reached) {
+                Text(
+                    "✓",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(50),
+                        )
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
+                )
+            }
+        }
+        Text(
+            amountText,
+            color = if (reached) MaterialTheme.colorScheme.onPrimaryContainer else Ab.muted,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun CalendarSummaryItem(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(horizontal = 2.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = Ab.strong, textAlign = TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Ab.muted, textAlign = TextAlign.Center, maxLines = 2)
+    }
+}
+
+@Composable
+fun HomeCalendarArea(
+    month: YearMonth,
+    stats: List<DayStat>,
+    selectedDay: LocalDate,
+    entries: List<Intake>,
+    today: LocalDate,
+    unit: Int,
+    onMonthChange: (YearMonth) -> Unit,
+    onSelectDay: (LocalDate) -> Unit,
+) {
+    val locale = Locale.getDefault()
+    val selectedDayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale) }
+    val entryTimeFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HistoryCalendar(
+            month = month,
+            stats = stats,
+            today = today,
+            unit = unit,
+            onPreviousMonth = {
+                val previous = month.minusMonths(1)
+                onMonthChange(previous)
+                onSelectDay(previous.atEndOfMonth())
+            },
+            onNextMonth = {
+                val next = month.plusMonths(1)
+                onMonthChange(next)
+                onSelectDay(minOf(next.atEndOfMonth(), today))
+            },
+            onSelectDay = onSelectDay,
+            selectedDay = selectedDay,
+            showMonthlySummary = true,
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, Ab.line),
+            elevation = CardDefaults.cardElevation(0.dp),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    selectedDay.format(selectedDayFormatter),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ab.strong,
+                )
+                if (entries.isEmpty()) {
+                    Text(stringResource(R.string.history_empty), color = Ab.muted)
+                } else {
+                    entries.sortedByDescending { it.atMs }.forEach { entry ->
+                        val beverageLabel = when (entry.beverage) {
+                            BEVERAGE_TEA -> R.string.beverage_tea
+                            BEVERAGE_COFFEE -> R.string.beverage_coffee
+                            BEVERAGE_SPARKLING -> R.string.beverage_sparkling
+                            else -> R.string.beverage_water
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                Instant.ofEpochMilli(entry.atMs).atZone(ZoneId.systemDefault()).format(entryTimeFormatter),
+                                color = Ab.strong,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                stringResource(beverageLabel),
+                                Modifier.weight(1f).padding(horizontal = 10.dp),
+                                color = Ab.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(fmtVol(entry.ml, unit), color = Ab.strong, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
         }
     }
 }
