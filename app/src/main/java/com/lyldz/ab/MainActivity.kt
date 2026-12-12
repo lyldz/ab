@@ -3,10 +3,14 @@ package com.lyldz.ab
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,6 +90,25 @@ class MainActivity : ComponentActivity() {
 private fun currentMin(): Int = LocalTime.now().let { it.hour * 60 + it.minute }
 
 @Composable
+private fun reducedMotionEnabled(): Boolean {
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    return Settings.Global.getFloat(
+        resolver,
+        Settings.Global.TRANSITION_ANIMATION_SCALE,
+        1f,
+    ) == 0f || Settings.Global.getFloat(
+        resolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f,
+    ) == 0f || Settings.Global.getFloat(
+        resolver,
+        Settings.Global.WINDOW_ANIMATION_SCALE,
+        1f,
+    ) == 0f
+}
+
+@Composable
 private fun AbRoot(openCustom: Boolean, onCustomConsumed: () -> Unit) {
     val app = LocalContext.current.applicationContext as AbApp
     val vm: MainViewModel = viewModel(factory = viewModelFactory { initializer { MainViewModel(app) } })
@@ -145,10 +168,21 @@ private fun AbContent(
         }
         var tab by rememberSaveable { mutableIntStateOf(0) } // 0 bugün, 1 grafikler, 2 geçmiş, 3 ayarlar
         var showProfile by rememberSaveable { mutableStateOf(false) }
+        val pagerState = rememberPagerState(initialPage = tab, pageCount = { 4 })
+        val reducedMotion = reducedMotionEnabled()
         LaunchedEffect(openCustom) {
             if (openCustom) {
                 showProfile = false
                 tab = 0
+            }
+        }
+        LaunchedEffect(tab) {
+            if (pagerState.currentPage != tab) {
+                if (reducedMotion) {
+                    pagerState.scrollToPage(tab)
+                } else {
+                    pagerState.animateScrollToPage(tab, animationSpec = tween(durationMillis = 180))
+                }
             }
         }
         val snackbar = remember { SnackbarHostState() }
@@ -165,8 +199,13 @@ private fun AbContent(
                 if (showProfile) {
                     ProfileScreen(t.settings, onSave = vm::saveSettings, onBack = { showProfile = false })
                 } else {
-                    when (tab) {
-                        0 -> HomeScreen(
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                        userScrollEnabled = false,
+                    ) { page ->
+                        when (page) {
+                            0 -> HomeScreen(
                             t, nowMin, onAdd = { ml, beverage -> vm.add(ml, beverage) }, vm::undo,
                             onDelete = vm::delete, onRestore = vm::restore, onEdit = vm::edit,
                             onSetCup = { vm.saveSettings(t.settings.copy(cupMl = it)) },
@@ -179,26 +218,27 @@ private fun AbContent(
                             hintsShown = t.settings.longPressHints,
                             onHintCount = vm::setHintCount,
                         )
-                        1 -> {
-                            val stats by vm.stats.collectAsStateWithLifecycle()
-                            val days by vm.periodDays.collectAsStateWithLifecycle()
-                            StatsScreen(stats, days, vm::setPeriod, onBack = { tab = 0 }, unit = t.settings.unit)
+                            1 -> {
+                                val stats by vm.stats.collectAsStateWithLifecycle()
+                                val days by vm.periodDays.collectAsStateWithLifecycle()
+                                StatsScreen(stats, days, vm::setPeriod, onBack = { tab = 0 }, unit = t.settings.unit)
+                            }
+                            2 -> HistoryScreen(
+                                stats = vm.history.collectAsStateWithLifecycle().value,
+                                onBack = { tab = 0 },
+                                defaultCupMl = t.settings.cupMl,
+                                unit = t.settings.unit,
+                                onAddForDay = vm::addForDay,
+                            )
+                            else -> SettingsScreen(
+                                t.settings,
+                                onSave = vm::saveSettings,
+                                onReset = vm::resetSettings,
+                                onOpenProfile = { showProfile = true },
+                                capMl = t.capMl,
+                                onBack = { tab = 0 },
+                            )
                         }
-                        2 -> HistoryScreen(
-                            stats = vm.history.collectAsStateWithLifecycle().value,
-                            onBack = { tab = 0 },
-                            defaultCupMl = t.settings.cupMl,
-                            unit = t.settings.unit,
-                            onAddForDay = vm::addForDay,
-                        )
-                        else -> SettingsScreen(
-                            t.settings,
-                            onSave = vm::saveSettings,
-                            onReset = vm::resetSettings,
-                            onOpenProfile = { showProfile = true },
-                            capMl = t.capMl,
-                            onBack = { tab = 0 },
-                        )
                     }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
