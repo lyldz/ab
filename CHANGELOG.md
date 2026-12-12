@@ -2,9 +2,12 @@
 
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-12
 ### Added
 - Ana ekrana entegre aylık takvim: gün toplamları, erişilebilir hedef rozeti, seçili günün kayıtları ve aylık toplam/hedef günü/ortalama özeti (günlük ortalama kayıtsız günleri sıfır sayar).
+### Changed
+- Ana gezinme üç ana hedefe sadeleşti: Geçmiş/Grafikler, Bugün ve Ayarlar. Dar ekranlarda üç öğeli alt gezinme, geniş ekranlarda solda 1 birim Geçmiş/Grafikler, ortada 2 birim Bugün ve sağda 1 birim Ayarlar görünümü kullanılır.
+- Today ekranındaki ay takvimi kaldırılarak geçmiş ve aylık kayıtlar sol Geçmiş/Grafikler alanına taşındı.
 
 ## [0.4.0] - 2026-12-12
 ### Added
