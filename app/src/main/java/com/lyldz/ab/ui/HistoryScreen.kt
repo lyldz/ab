@@ -353,9 +353,15 @@ private fun CalendarDay(
             if (reached) {
                 Text(
                     "✓",
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(50),
+                        )
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
                 )
             }
         }
