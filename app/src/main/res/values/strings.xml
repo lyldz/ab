@@ -100,12 +100,16 @@
     <string name="stats_title">Statistics</string>
     <string name="stats_week">7 days</string>
     <string name="stats_month">30 days</string>
+    <string name="stats_total">Total intake</string>
     <string name="stats_avg">Average</string>
     <string name="stats_reached">Goal reached</string>
+    <string name="stats_goal_rate">Goal rate</string>
     <string name="stats_days_fmt">%1$s / %2$s days</string>
+    <string name="stats_percent_fmt">%1$d%%</string>
     <string name="stats_best">Best day</string>
     <string name="stats_none">No records in this period yet.</string>
     <string name="stats_chart_desc">Daily water intake chart</string>
+    <string name="stats_chart_desc_fmt">Daily water intake chart. Total %1$s, average %2$s, goal rate %3$s%%.</string>
     <string name="stats_legend">The pale backdrop shows each day\'s goal; solid bars reached it. Average and goal days count only days with records.</string>
     <string name="pace_behind">%1$s ml behind</string>
     <string name="pace_ahead">%1$s ml ahead</string>

@@ -37,16 +37,20 @@ class StatsTest {
         val d = LocalDate.of(2026, 6, 1)
         val stats = listOf(DayStat(d, 2000, 2000), DayStat(d.plusDays(1), 0, 2000), DayStat(d.plusDays(2), 1000, 2000))
         val sum = summarize(stats)
+        assertEquals(3000, sum.totalMl)
         assertEquals(1500, sum.avgMl)
         assertEquals(1, sum.reachedDays)
         assertEquals(2, sum.recordedDays)
+        assertEquals(50, sum.goalRatePct)
         assertEquals(2000, sum.best!!.ml)
     }
 
     @Test fun emptySummary() {
         val sum = summarize(listOf(DayStat(LocalDate.of(2026, 6, 1), 0, 2000)))
+        assertEquals(0, sum.totalMl)
         assertEquals(0, sum.avgMl)
         assertEquals(0, sum.recordedDays)
+        assertEquals(0, sum.goalRatePct)
         assertNull(sum.best)
     }
 

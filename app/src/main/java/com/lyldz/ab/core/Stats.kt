@@ -9,7 +9,14 @@ data class DayStat(val day: LocalDate, val ml: Int, val goalMl: Int) {
     val reached: Boolean get() = goalMl > 0 && ml >= goalMl
 }
 
-data class StatSummary(val avgMl: Int, val reachedDays: Int, val recordedDays: Int, val best: DayStat?)
+data class StatSummary(
+    val totalMl: Int,
+    val avgMl: Int,
+    val reachedDays: Int,
+    val recordedDays: Int,
+    val goalRatePct: Int,
+    val best: DayStat?,
+)
 
 data class MonthSummary(val totalMl: Int, val avgMl: Int, val reachedDays: Int)
 
@@ -46,9 +53,11 @@ fun buildDayStats(
 fun summarize(stats: List<DayStat>): StatSummary {
     val recorded = stats.filter { it.ml > 0 }
     return StatSummary(
+        totalMl = recorded.sumOf { it.ml },
         avgMl = if (recorded.isEmpty()) 0 else recorded.sumOf { it.ml } / recorded.size,
         reachedDays = recorded.count { it.reached },
         recordedDays = recorded.size,
+        goalRatePct = if (recorded.isEmpty()) 0 else recorded.count { it.reached } * 100 / recorded.size,
         best = recorded.maxByOrNull { it.ml },
     )
 }

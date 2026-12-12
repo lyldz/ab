@@ -41,6 +41,8 @@ import java.util.Locale
 fun StatsScreen(stats: List<DayStat>, days: Int, onDays: (Int) -> Unit, onBack: () -> Unit, unit: Int = UNIT_ML) {
     BackHandler(onBack = onBack)
     val sum = summarize(stats)
+    val weekLabel = stringResource(R.string.stats_week)
+    val monthLabel = stringResource(R.string.stats_month)
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -48,22 +50,43 @@ fun StatsScreen(stats: List<DayStat>, days: Int, onDays: (Int) -> Unit, onBack: 
         Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.headlineLarge)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(days == 7, { onDays(7) }, { Text(stringResource(R.string.stats_week)) })
-            FilterChip(days == 30, { onDays(30) }, { Text(stringResource(R.string.stats_month)) })
+            FilterChip(
+                days == 7,
+                { onDays(7) },
+                { Text(weekLabel) },
+                modifier = Modifier.semantics { contentDescription = weekLabel },
+            )
+            FilterChip(
+                days == 30,
+                { onDays(30) },
+                { Text(monthLabel) },
+                modifier = Modifier.semantics { contentDescription = monthLabel },
+            )
         }
 
         if (stats.isEmpty() || sum.recordedDays == 0) {
             Text(stringResource(R.string.stats_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SummaryCard(stringResource(R.string.stats_total), fmtVol(sum.totalMl, unit), null, Modifier.weight(1f))
                 SummaryCard(stringResource(R.string.stats_avg), fmtVol(sum.avgMl, unit), null, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SummaryCard(
                     stringResource(R.string.stats_reached),
                     stringResource(R.string.stats_days_fmt, sum.reachedDays.toString(), sum.recordedDays.toString()),
                     null,
                     Modifier.weight(1f),
                 )
-                sum.best?.let {
+                SummaryCard(
+                    stringResource(R.string.stats_goal_rate),
+                    stringResource(R.string.stats_percent_fmt, sum.goalRatePct),
+                    null,
+                    Modifier.weight(1f),
+                )
+            }
+            sum.best?.let {
+                Row(Modifier.fillMaxWidth()) {
                     SummaryCard(
                         stringResource(R.string.stats_best),
                         fmtVol(it.ml, unit),
@@ -73,7 +96,12 @@ fun StatsScreen(stats: List<DayStat>, days: Int, onDays: (Int) -> Unit, onBack: 
                 }
             }
 
-            val desc = stringResource(R.string.stats_chart_desc)
+            val desc = stringResource(
+                R.string.stats_chart_desc_fmt,
+                fmtVol(sum.totalMl, unit),
+                fmtVol(sum.avgMl, unit),
+                sum.goalRatePct.toString(),
+            )
             BarChart(stats, Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = desc })
             Row(Modifier.fillMaxWidth()) {
                 stats.forEachIndexed { i, d ->

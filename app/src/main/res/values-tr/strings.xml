@@ -100,12 +100,16 @@
     <string name="stats_title">İstatistik</string>
     <string name="stats_week">7 gün</string>
     <string name="stats_month">30 gün</string>
+    <string name="stats_total">Toplam alım</string>
     <string name="stats_avg">Ortalama</string>
     <string name="stats_reached">Hedefe ulaşılan</string>
+    <string name="stats_goal_rate">Hedef oranı</string>
     <string name="stats_days_fmt">%1$s / %2$s gün</string>
+    <string name="stats_percent_fmt">%1$d%%</string>
     <string name="stats_best">En iyi gün</string>
     <string name="stats_none">Bu dönemde henüz kayıt yok.</string>
     <string name="stats_chart_desc">Günlük su içme grafiği</string>
+    <string name="stats_chart_desc_fmt">Günlük su içme grafiği. Toplam %1$s, ortalama %2$s, hedef oranı %3$s%%.</string>
     <string name="stats_legend">Soluk zemin her günün hedefini gösterir; koyu çubuklar hedefe ulaşılan günlerdir. Ortalama ve hedef günleri yalnızca kayıtlı günleri sayar.</string>
     <string name="pace_behind">%1$s ml geridesin</string>
     <string name="pace_ahead">%1$s ml ilerdesin</string>
