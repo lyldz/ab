@@ -227,6 +227,9 @@ private fun AbContent(
                             }
                             2 -> HistoryScreen(
                                 stats = vm.history.collectAsStateWithLifecycle().value,
+                                calendarStats = vm.historyMonthStats.collectAsStateWithLifecycle().value,
+                                calendarMonth = vm.historyMonth.collectAsStateWithLifecycle().value,
+                                onCalendarMonthChange = vm::setHistoryMonth,
                                 onBack = { tab = 0 },
                                 defaultCupMl = t.settings.cupMl,
                                 unit = t.settings.unit,

@@ -259,6 +259,15 @@
     <string name="tl_entry_desc">%1$s, %2$s, tap to edit</string>
     <string name="history_day_reached">%1$s, %2$s of %3$s ml, goal reached</string>
     <string name="history_day_progress">%1$s, %2$s of %3$s ml</string>
+    <string name="history_calendar_goal_days">%1$d goal-achieved days</string>
+    <string name="history_calendar_amount_unit">Daily intake (%1$s)</string>
+    <string name="history_previous_month">Previous month</string>
+    <string name="history_next_month">Next month</string>
+    <string name="history_calendar_today">Today</string>
+    <string name="history_calendar_day_reached">%1$s: %2$s consumed; goal reached</string>
+    <string name="history_calendar_day_progress">%1$s: %2$s consumed; goal %3$s not reached</string>
+    <string name="history_calendar_day_empty">%1$s: no intake recorded</string>
+    <string name="history_calendar_no_data">%1$s: no data yet</string>
     <string name="over_label">Overflow: +%1$s ml</string>
     <string name="pick_cup_desc">Choose glass size</string>
     <string name="set_reminders">Reminder notifications</string>

@@ -3,6 +3,8 @@
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
 ## [Unreleased]
+### Added
+- Geçmiş ekranına aylık takvim: gün toplamları, hedefe ulaşma işaretleri ve aylık hedef günü sayısı.
 
 ## [0.4.0] - 2026-12-12
 ### Added

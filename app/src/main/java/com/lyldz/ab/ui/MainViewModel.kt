@@ -25,12 +25,15 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 class MainViewModel(private val app: AbApp) : ViewModel() {
     private val manualDate = MutableStateFlow(LocalDate.now())
@@ -85,6 +88,29 @@ class MainViewModel(private val app: AbApp) : ViewModel() {
         combine(date, app.repo.settings.map { it.historyDays }.distinctUntilChanged()) { d, days -> d to days }
             .flatMapLatest { (d, days) -> app.repo.stats(days, d) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val historyMonthOverride = MutableStateFlow<YearMonth?>(null)
+    val historyMonth: StateFlow<YearMonth> =
+        combine(date, historyMonthOverride) { d, month -> month ?: YearMonth.from(d) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), YearMonth.now())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val historyMonthStats: StateFlow<List<DayStat>> =
+        combine(historyMonth, date) { month, today -> month to today }
+            .flatMapLatest { (month, today) ->
+                if (month > YearMonth.from(today)) {
+                    flowOf(emptyList<DayStat>())
+                } else {
+                    val end = minOf(month.atEndOfMonth(), today)
+                    val days = ChronoUnit.DAYS.between(month.atDay(1), end).toInt() + 1
+                    app.repo.stats(days, end)
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setHistoryMonth(month: YearMonth) {
+        historyMonthOverride.value = month
+    }
 
     fun setHintCount(n: Int) {
         viewModelScope.launch { app.repo.setHintCount(n) }

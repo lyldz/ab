@@ -22,7 +22,7 @@
    - `Reminders.kt`: Tek hatırlatma alarmı (`reqCode 0`) + sabah hava durumu alarmı (`reqCode 1`). İsteğe bağlı `SCHEDULE_EXACT_ALARM` izni varsa ve `preferExactAlarm` açıksa `setExactAndAllowWhileIdle`, aksi hâlde `setAndAllowWhileIdle` kullanır (`+5 sn` alt sınırı). Xiaomi/MIUI uyumu için hatırlatma anında sessiz durum bildirimini kapatıp yeni sesli uyarı açar.
    - `WeatherApi.kt` + `Loc.kt`: Günde bir kez Open-Meteo üzerinden maksimum sıcaklık çeker (yaklaşık `~11 km` yuvarlanmış konum veya manuel şehir arama).
    - `AbWidget.kt` (Jetpack Glance), `AbTileService.kt` (Hızlı Ayarlar Karesi) ve `Updater.kt` (GitHub Releases manuel kontrol, sıkı repo URL denetimi, `.sha256` ve APK imza doğrulaması sonrası `FileProvider` kurulumu).
-5. **Arayüz & Tema:** Derin Gece Laciverti & Elektrik Turkuazı (Palette 2, OLED siyah koyu + açık + sistem teması), gömülü Plus Jakarta Sans yazı tipi, 4 sekmeli alt menü (`HomeScreen`, `StatsScreen`, `HistoryScreen`, `SettingsScreen`), `ProfileScreen`, 5 adımlı `OnboardingScreen`, çift katmanlı dalgalı `WaterOrb`, uygulama içi TR/EN dil seçimi (`AppLocale.kt`) ve `ml` / `fl oz` birim desteği.
+5. **Arayüz & Tema:** Derin Gece Laciverti & Elektrik Turkuazı (Palette 2, OLED siyah koyu + açık + sistem teması), gömülü Plus Jakarta Sans yazı tipi, 4 sekmeli alt menü (`HomeScreen`, `StatsScreen`, `HistoryScreen`, `SettingsScreen`), `ProfileScreen`, 5 adımlı `OnboardingScreen`, çift katmanlı dalgalı `WaterOrb`, uygulama içi TR/EN dil seçimi (`AppLocale.kt`) ve `ml` / `fl oz` birim desteği. Geçmiş ekranı, günlük toplam ve hedef anlık görüntülerinden aylık takvim ile hedefe ulaşılan gün sayısını gösterir.
 
 ---
 
@@ -57,7 +57,7 @@
 ### Tamamlananlar
 - [x] Sabit aralıklı / dinamik miktarlı akıllı su hatırlatma motoru ve 5 adımlı kurulum sihirbazı.
 - [x] Çift katmanlı dalga animasyonlu `WaterOrb`, `ProfileScreen`, 6 kategorili / 19 dinamik kontrollü `SettingsScreen` ve varsayılanlara sıfırlama.
-- [x] Son 7 gün için geçmiş gün su girişi, uygulama içi TR/EN dil seçimi ve `ml` / `fl oz` birim desteği.
+- [x] Geçmiş gün su girişi ve aylık takvim (günlük miktar/hedef durumu), uygulama içi TR/EN dil seçimi ve `ml` / `fl oz` birim desteği.
 - [x] Jetpack Glance widget, Hızlı Ayarlar karesi (QS Tile), isteğe bağlı `SCHEDULE_EXACT_ALARM` ve test bildirimi.
 - [x] Open-Meteo hava durumu entegrasyonu, SAF tabanlı JSON yedekleme/geri yükleme ve `.sha256` + imza doğrulamalı GitHub güncelleyici.
 - [x] 14 birim, Robolectric ve ekran görüntüsü duman testi paketi.
