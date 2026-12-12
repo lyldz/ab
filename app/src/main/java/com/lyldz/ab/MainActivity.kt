@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -321,7 +320,11 @@ private fun AbContent(
                                 }
                                 VerticalDivider(color = com.lyldz.ab.ui.theme.Ab.line)
                                 Box(Modifier.weight(2f).fillMaxSize()) {
-                                    TodayContent(t, vm, nowMin, openCustom, onCustomConsumed) { tab = 2 } { showProfile = true }
+                                    TodayContent(
+                                        t, vm, nowMin, openCustom, onCustomConsumed,
+                                        onOpenSettings = { tab = 2 },
+                                        onOpenProfile = { showProfile = true },
+                                    )
                                 }
                                 VerticalDivider(color = com.lyldz.ab.ui.theme.Ab.line)
                                 Box(Modifier.weight(1f).fillMaxSize()) {
@@ -336,7 +339,11 @@ private fun AbContent(
                             ) { page ->
                                 when (page) {
                                     0 -> LeftHistoryCharts(vm, leftTab, onLeftTab = { leftTab = it }, unit) { tab = 1 }
-                                    1 -> TodayContent(t, vm, nowMin, openCustom, onCustomConsumed) { tab = 2 } { showProfile = true }
+                                    1 -> TodayContent(
+                                        t, vm, nowMin, openCustom, onCustomConsumed,
+                                        onOpenSettings = { tab = 2 },
+                                        onOpenProfile = { showProfile = true },
+                                    )
                                     else -> SettingsContent(t, vm, onBack = { tab = 1 }) { showProfile = true }
                                 }
                             }
