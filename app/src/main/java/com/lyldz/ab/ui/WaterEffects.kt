@@ -8,7 +8,28 @@ import kotlin.math.sin
 /** Su efekti anahtarlarının ve animasyon kinematiğinin saf mantığı (birim test edilebilir). */
 
 internal const val DROPLET_FLIGHT_MS = 310L
-internal const val UNDO_DROPLET_MS = 420L
+internal const val UNDO_DROPLET_MS = 520L
+internal const val DROPLET_REFERENCE_ML = 200f
+internal const val DROPLET_MIN_SCALE = 0.55f
+internal const val DROPLET_MAX_SCALE = 2.6f
+
+/**
+ * Eklenen veya silinen su miktarına (ml) göre damla boyut çarpanı:
+ * 200 ml → 1.0x (referans), 400 ml → 2.0x; alt sınır 0.55x (küçük miktarlar görünür kalır),
+ * üst sınır 2.6x (çok yüksek miktarlar ekranı kaplamaz).
+ */
+internal fun dropletVolumeScale(ml: Int): Float =
+    (ml.coerceAtLeast(0) / DROPLET_REFERENCE_ML).coerceIn(DROPLET_MIN_SCALE, DROPLET_MAX_SCALE)
+
+/**
+ * Su yüzeyindeki çarpma (ekleme) veya çekilme (geri alma) dalga/çalkantı şiddeti.
+ * Damla hacmi büyüdükçe çalkantı artar; geri almada daha yumuşak bir çekilme dalgası üretir.
+ */
+internal fun rippleImpulseForVolume(ml: Int, isUndo: Boolean = false): Float {
+    val volScale = dropletVolumeScale(ml)
+    val base = (0.58f * volScale).coerceIn(0.32f, 1.55f)
+    return if (isUndo) base * 0.72f else base
+}
 
 internal data class Point2D(val x: Float, val y: Float)
 
@@ -144,6 +165,44 @@ internal fun undoDropletFrame(progress: Float): UndoDropletFrame {
         alpha = (1f - p).pow(1.4f),
         scale = 1f - 0.45f * p,
     )
+}
+
+/**
+ * Geri alma / silme damlasının su yüzeyinden dışarı/aşağı doğru parabolik yayı için kontrol noktası.
+ * Önce su yüzeyinden hafifçe yukarı ve yana kopar, ardından hedefe (geri al düğmesi / aşağı) süzülür.
+ */
+internal fun undoDropletControlPoint(
+    start: Point2D,
+    end: Point2D,
+    arcSide: Float = -1f,
+): Point2D {
+    val dist = hypot((end.x - start.x).toDouble(), (end.y - start.y).toDouble()).toFloat()
+    val midX = (start.x + end.x) * 0.5f
+    val highY = minOf(start.y, end.y)
+    return Point2D(
+        x = midX + dist * 0.24f * arcSide,
+        y = highY - dist * 0.22f,
+    )
+}
+
+/** Geri alma damlası ilerleme eğrisi: yüzeyden belirgin kopuş ve yerçekimli iniş. */
+internal fun easeOutUndoDroplet(t: Float): Float {
+    val u = t.coerceIn(0f, 1f)
+    return 0.25f * u + 0.75f * u * u
+}
+
+/** Geri alma damlası opaklığı: ilk %55 tam görünür, ardından yumuşakça sönümlenir. */
+internal fun undoDropletAlpha(progress: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    if (p <= 0.55f) return 1f
+    val fade = ((p - 0.55f) / 0.45f).coerceIn(0f, 1f)
+    return (1f - fade).pow(1.4f)
+}
+
+/** Geri alma damlasının miktara göre ölçeklenmiş anlık boyutu (uçuş sonunda hafifçe küçülür). */
+internal fun undoDropletDynamicScale(progress: Float, ml: Int): Float {
+    val p = progress.coerceIn(0f, 1f)
+    return dropletVolumeScale(ml) * (1f - 0.35f * p)
 }
 
 /**

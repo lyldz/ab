@@ -118,7 +118,7 @@ data class Settings(
     /** Ana ekrandaki uzun-basma keşif ipuçları gösterilsin mi. */
     val showHints: Boolean = true,
     /** Geri-al (Undo) çubuğunun ekranda kalma süresi (1000..10000 ms). */
-    val undoBannerMs: Int = 1800,
+    val undoBannerMs: Int = 3600,
     /** İstatistik ekranının varsayılan dönemi (7 veya 30 gün). */
     val defaultStatsDays: Int = 7,
     /** Geçmiş sekmesinde gösterilen gün sayısı (7..365). */
