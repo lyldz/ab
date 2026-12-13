@@ -1,6 +1,7 @@
 package com.lyldz.ab.data
 
 import com.lyldz.ab.core.Activity
+import com.lyldz.ab.ui.DropletStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -12,7 +13,7 @@ class BackupTest {
         weightKg = 82, activity = Activity.HIGH, cupMl = 250, windowStartMin = 420, windowEndMin = 1380,
         useActivity = false, useWeather = true, goalOverrideMl = 3000, city = "Ankara, Türkiye", lat = 39.9, lon = 32.9,
         name = "Deniz", themeMode = 2, onboarded = true, tempC = 31.0, tempDay = "2026-11-13", lastNotifiedMs = 5L,
-        motionWater = false, statusNotificationEnabled = false, weatherNotificationEnabled = false,
+        motionWater = false, dropletStyle = DropletStyle.BUBBLE, statusNotificationEnabled = false, weatherNotificationEnabled = false,
         preferExactAlarm = false, customReminderIntervalMin = 50, stopBeforeBedMin = 90, notifSecondActionMl = 750,
         widgetQuickAmounts = listOf(300, 600), tileToastEnabled = false, mlPerKg = 30, minGoalMl = 1800,
         goalWarnMl = 6000, paceToleranceMl = 80, waterWaveAnimation = false, showOverflowEffect = false,

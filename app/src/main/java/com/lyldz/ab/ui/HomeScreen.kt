@@ -15,8 +15,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -128,7 +130,18 @@ private data class FlyingDroplet(
     val start: Point2D,
     val control: Point2D,
     val end: Point2D,
+    val style: DropletStyle = DropletStyle.DEFAULT,
     val durationMs: Long = DROPLET_FLIGHT_MS,
+    val startNanos: Long = 0L,
+    val progress: Float = 0f,
+)
+
+private data class ImpactSplash(
+    val id: Long,
+    val origin: Point2D,
+    val ml: Int,
+    val style: DropletStyle,
+    val durationMs: Long = SPLASH_DURATION_MS,
     val startNanos: Long = 0L,
     val progress: Float = 0f,
 )
@@ -171,6 +184,7 @@ fun HomeScreen(
     var latestTimelineCircleBounds by remember { mutableStateOf<Rect?>(null) }
     val flyingDroplets = remember { mutableStateListOf<FlyingDroplet>() }
     val undoDroplets = remember { mutableStateListOf<FlyingDroplet>() }
+    val impactSplashes = remember { mutableStateListOf<ImpactSplash>() }
     var nextDropletId by remember { mutableLongStateOf(0L) }
     var lastChangeMl by remember { mutableIntStateOf(0) }
     var burstBaseDrankMl by remember { mutableIntStateOf(today.drankMl) }
@@ -180,6 +194,7 @@ fun HomeScreen(
         if (!s.motionWater) {
             flyingDroplets.clear()
             undoDroplets.clear()
+            impactSplashes.clear()
             landedBurstMl = 0
         } else if (today.drankMl < prevDrankMl) {
             flyingDroplets.clear()
@@ -200,6 +215,14 @@ fun HomeScreen(
                         flyingDroplets.removeAt(i)
                         lastChangeMl = drop.ml
                         landedBurstMl += drop.ml
+                        impactSplashes.add(
+                            ImpactSplash(
+                                id = drop.id,
+                                origin = drop.end,
+                                ml = drop.ml,
+                                style = drop.style,
+                            ),
+                        )
                     } else {
                         flyingDroplets[i] = drop.copy(
                             startNanos = start,
@@ -211,6 +234,28 @@ fun HomeScreen(
             }
         }
         landedBurstMl = 0
+    }
+    LaunchedEffect(impactSplashes.isNotEmpty()) {
+        if (impactSplashes.isEmpty()) return@LaunchedEffect
+        while (impactSplashes.isNotEmpty()) {
+            withFrameNanos { now ->
+                var i = impactSplashes.lastIndex
+                while (i >= 0) {
+                    val splash = impactSplashes[i]
+                    val start = if (splash.startNanos == 0L) now else splash.startNanos
+                    val elapsedMs = ((now - start) / 1_000_000L).coerceAtLeast(0L)
+                    if (hasDropletImpacted(elapsedMs, splash.durationMs)) {
+                        impactSplashes.removeAt(i)
+                    } else {
+                        impactSplashes[i] = splash.copy(
+                            startNanos = start,
+                            progress = dropletProgress(elapsedMs, splash.durationMs),
+                        )
+                    }
+                    i--
+                }
+            }
+        }
     }
     LaunchedEffect(undoDroplets.isNotEmpty()) {
         if (undoDroplets.isEmpty()) return@LaunchedEffect
@@ -316,6 +361,7 @@ fun HomeScreen(
                 start = start,
                 control = control,
                 end = end,
+                style = s.dropletStyle,
                 durationMs = UNDO_DROPLET_MS,
             ),
         )
@@ -370,6 +416,7 @@ fun HomeScreen(
                     start = start,
                     control = control,
                     end = end,
+                    style = s.dropletStyle,
                 ),
             )
         }
@@ -598,117 +645,37 @@ fun HomeScreen(
                 }
 
             }
-            // Su ekleme ve geri alma uçan damla katmanı: en üst z-index'te, kırpılmadan miktara göre ölçeklenerek çizilir
+            // Su ekleme, geri alma uçan damlaları ve çarpma sıçraması katmanı: en üst z-index'te, kırpılmadan çizilir
             val isDarkTheme = Ab.isDark
-            if (flyingDroplets.isNotEmpty() || undoDroplets.isNotEmpty()) {
+            if (flyingDroplets.isNotEmpty() || undoDroplets.isNotEmpty() || impactSplashes.isNotEmpty()) {
                 Canvas(Modifier.fillMaxSize().zIndex(2f)) {
-                    val baseDropW = 16.dp.toPx()
-                    val baseDropH = 21.dp.toPx()
                     for (drop in flyingDroplets) {
                         val volScale = dropletVolumeScale(drop.ml)
-                        val dropW = baseDropW * volScale
-                        val dropH = baseDropH * volScale
-                        val shape = dropPath(dropW, dropH)
                         val eased = easeInOutDroplet(drop.progress)
-                        val pos = quadraticBezierPoint(drop.start, drop.control, drop.end, eased)
-                        val tan = quadraticBezierTangent(drop.start, drop.control, drop.end, eased)
-                        val trailScale = volScale.coerceIn(0.65f, 1.85f)
-                        for (step in 1..2) {
-                            val trailT = (eased - step * 0.06f).coerceAtLeast(0f)
-                            val trailPos = quadraticBezierPoint(drop.start, drop.control, drop.end, trailT)
-                            val trailAlpha = (0.34f - step * 0.11f) * (1f - drop.progress * 0.35f)
-                            val trailR = (4.2f - step * 1.1f).dp.toPx() * trailScale
-                            drawCircle(
-                                color = AbColors.Aqua1.copy(alpha = trailAlpha.coerceAtLeast(0f)),
-                                radius = trailR,
-                                center = Offset(trailPos.x, trailPos.y),
-                            )
-                        }
-                        val angleDeg = (atan2(tan.y.toDouble(), tan.x.toDouble()) * 180.0 / PI).toFloat() + 90f
                         val alpha = 1f - ((drop.progress - 0.88f) / 0.12f).coerceIn(0f, 1f) * 0.35f
-                        rotate(degrees = angleDeg, pivot = Offset(pos.x, pos.y)) {
-                            translate(left = pos.x - dropW / 2f, top = pos.y - dropH / 2f) {
-                                drawPath(
-                                    path = shape,
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            AbColors.Aqua2.copy(alpha = alpha),
-                                            AbColors.Aqua1.copy(alpha = alpha),
-                                            AbColors.Teal.copy(alpha = alpha),
-                                        ),
-                                        startY = 0f,
-                                        endY = dropH,
-                                    ),
-                                )
-                                drawCircle(
-                                    color = Color.White.copy(alpha = 0.78f * alpha),
-                                    radius = dropW * 0.14f,
-                                    center = Offset(dropW * 0.38f, dropH * 0.56f),
-                                )
-                            }
-                        }
+                        drawStyledDroplet(
+                            drop = drop,
+                            volScale = volScale,
+                            eased = eased,
+                            alpha = alpha,
+                            isDarkTheme = isDarkTheme,
+                        )
                     }
                     for (drop in undoDroplets) {
                         val alpha = undoDropletAlpha(drop.progress)
                         if (alpha <= 0.01f) continue
                         val dynScale = undoDropletDynamicScale(drop.progress, drop.ml)
-                        val dropW = baseDropW * dynScale
-                        val dropH = baseDropH * dynScale
-                        val shape = dropPath(dropW, dropH)
                         val eased = easeOutUndoDroplet(drop.progress)
-                        val pos = quadraticBezierPoint(drop.start, drop.control, drop.end, eased)
-                        val tan = quadraticBezierTangent(drop.start, drop.control, drop.end, eased)
-                        val trailScale = dynScale.coerceIn(0.6f, 1.85f)
-                        val trailColor = if (isDarkTheme) AbColors.Aqua1 else AbColors.Teal
-                        for (step in 1..2) {
-                            val trailT = (eased - step * 0.06f).coerceAtLeast(0f)
-                            val trailPos = quadraticBezierPoint(drop.start, drop.control, drop.end, trailT)
-                            val trailAlpha = (0.36f - step * 0.12f) * alpha
-                            val trailR = (4.0f - step * 1.0f).dp.toPx() * trailScale
-                            drawCircle(
-                                color = trailColor.copy(alpha = trailAlpha.coerceAtLeast(0f)),
-                                radius = trailR,
-                                center = Offset(trailPos.x, trailPos.y),
-                            )
-                        }
-                        val angleDeg = (atan2(tan.y.toDouble(), tan.x.toDouble()) * 180.0 / PI).toFloat() + 90f
-                        val gradColors = if (isDarkTheme) {
-                            listOf(
-                                AbColors.Aqua2.copy(alpha = alpha),
-                                AbColors.Aqua1.copy(alpha = alpha),
-                                AbColors.Teal.copy(alpha = alpha),
-                            )
-                        } else {
-                            listOf(
-                                AbColors.Aqua1.copy(alpha = alpha),
-                                AbColors.Teal.copy(alpha = alpha),
-                                AbColors.Ocean.copy(alpha = alpha),
-                            )
-                        }
-                        rotate(degrees = angleDeg, pivot = Offset(pos.x, pos.y)) {
-                            translate(left = pos.x - dropW / 2f, top = pos.y - dropH / 2f) {
-                                drawPath(
-                                    path = shape,
-                                    brush = Brush.verticalGradient(
-                                        colors = gradColors,
-                                        startY = 0f,
-                                        endY = dropH,
-                                    ),
-                                )
-                                if (!isDarkTheme) {
-                                    drawPath(
-                                        path = shape,
-                                        color = AbColors.DeepTeal.copy(alpha = 0.45f * alpha),
-                                        style = Stroke(width = 1.dp.toPx()),
-                                    )
-                                }
-                                drawCircle(
-                                    color = Color.White.copy(alpha = 0.82f * alpha),
-                                    radius = dropW * 0.14f,
-                                    center = Offset(dropW * 0.38f, dropH * 0.56f),
-                                )
-                            }
-                        }
+                        drawStyledDroplet(
+                            drop = drop,
+                            volScale = dynScale,
+                            eased = eased,
+                            alpha = alpha,
+                            isDarkTheme = isDarkTheme,
+                        )
+                    }
+                    for (splash in impactSplashes) {
+                        drawImpactSplash(splash = splash, isDarkTheme = isDarkTheme)
                     }
                 }
             }
@@ -1241,5 +1208,275 @@ private fun InfoRow(label: String, value: String, bold: Boolean = false) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
         Text(label, Modifier.weight(1f), fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
         Text(value, fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold, textAlign = TextAlign.End)
+    }
+}
+
+/**
+ * Seçili [DropletStyle] ile uçan su damlasını (ekleme veya geri alma) çizer.
+ * Eski sivri uçlu damla yerine 3 organik su stilini (BUBBLE, TAIL, CLUSTER) destekler.
+ */
+private fun DrawScope.drawStyledDroplet(
+    drop: FlyingDroplet,
+    volScale: Float,
+    eased: Float,
+    alpha: Float,
+    isDarkTheme: Boolean,
+) {
+    val safeAlpha = alpha.coerceIn(0f, 1f)
+    if (safeAlpha <= 0.01f) return
+    val pos = quadraticBezierPoint(drop.start, drop.control, drop.end, eased)
+    val tan = quadraticBezierTangent(drop.start, drop.control, drop.end, eased)
+    val angleDeg = (atan2(tan.y.toDouble(), tan.x.toDouble()) * 180.0 / PI).toFloat()
+    val trailScale = volScale.coerceIn(0.62f, 1.85f)
+
+    when (drop.style) {
+        DropletStyle.BUBBLE -> {
+            // Arkada süzülen 2 minik inci kabarcık
+            for (step in 1..2) {
+                val trailT = (eased - step * 0.068f).coerceAtLeast(0f)
+                val trailPos = quadraticBezierPoint(drop.start, drop.control, drop.end, trailT)
+                val trailR = (3.8f - step * 1.0f).dp.toPx() * trailScale
+                val trailAlpha = ((0.64f - step * 0.18f) * safeAlpha).coerceIn(0f, 1f)
+                drawGlossyWaterSphere(
+                    center = Offset(trailPos.x, trailPos.y),
+                    radius = trailR,
+                    alpha = trailAlpha,
+                    isDarkTheme = isDarkTheme,
+                    rimWidthPx = 0.7.dp.toPx(),
+                )
+            }
+            // Hareket yönünde hafifçe esneyen (squash & stretch) parlak cam su küresi
+            val baseR = 8.5.dp.toPx() * volScale
+            val ss = bubbleSquashStretch(drop.progress)
+            rotate(degrees = angleDeg, pivot = Offset(pos.x, pos.y)) {
+                scale(scaleX = ss.along, scaleY = ss.across, pivot = Offset(pos.x, pos.y)) {
+                    drawGlossyWaterSphere(
+                        center = Offset(pos.x, pos.y),
+                        radius = baseR,
+                        alpha = safeAlpha,
+                        isDarkTheme = isDarkTheme,
+                        rimWidthPx = 1.1.dp.toPx(),
+                    )
+                }
+            }
+        }
+
+        DropletStyle.TAIL -> {
+            // Arkada süzülen 2 küçük su boncuğu
+            for (step in 1..2) {
+                val trailT = (eased - (0.095f + step * 0.055f)).coerceAtLeast(0f)
+                val trailPos = quadraticBezierPoint(drop.start, drop.control, drop.end, trailT)
+                val trailR = (3.4f - step * 0.85f).dp.toPx() * trailScale
+                val trailAlpha = ((0.58f - step * 0.16f) * safeAlpha).coerceIn(0f, 1f)
+                drawGlossyWaterSphere(
+                    center = Offset(trailPos.x, trailPos.y),
+                    radius = trailR,
+                    alpha = trailAlpha,
+                    isDarkTheme = isDarkTheme,
+                    rimWidthPx = 0.65.dp.toPx(),
+                )
+            }
+            // Gerçek fizik yönü: dolgun yuvarlak gövde önde (+X), şeffaflaşan yumuşak akış kuyruğu arkada (-X)
+            val headR = 8.0.dp.toPx() * volScale
+            val tailLen = headR * 2.35f
+            val tailPath = fluidTailPath(headR, tailLen)
+            val tailStartColor = if (isDarkTheme) AbColors.Aqua1 else AbColors.Teal
+            val midColor = if (isDarkTheme) AbColors.Aqua1 else AbColors.Teal
+            val frontHighlight = AbColors.Aqua2
+            val frontDeep = if (isDarkTheme) AbColors.Teal else AbColors.Ocean
+            rotate(degrees = angleDeg, pivot = Offset(pos.x, pos.y)) {
+                translate(left = pos.x, top = pos.y) {
+                    drawPath(
+                        path = tailPath,
+                        brush = Brush.horizontalGradient(
+                            0.0f to tailStartColor.copy(alpha = 0.08f * safeAlpha),
+                            0.36f to midColor.copy(alpha = 0.62f * safeAlpha),
+                            0.72f to frontHighlight.copy(alpha = 0.96f * safeAlpha),
+                            1.0f to frontDeep.copy(alpha = 0.94f * safeAlpha),
+                            startX = -tailLen - headR * 0.22f,
+                            endX = headR,
+                        ),
+                    )
+                    // Ön baştaki parlak cam derinliği ve kenar ışıltısı
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.0f to Color.White.copy(alpha = 0.72f * safeAlpha),
+                            0.40f to frontHighlight.copy(alpha = 0.42f * safeAlpha),
+                            1.0f to Color.Transparent,
+                            center = Offset(headR * 0.18f, -headR * 0.22f),
+                            radius = (headR * 0.95f).coerceAtLeast(1f),
+                        ),
+                        radius = headR * 0.92f,
+                        center = Offset.Zero,
+                    )
+                    val rimColor = if (isDarkTheme) Color.White else AbColors.DeepTeal
+                    drawPath(
+                        path = tailPath,
+                        brush = Brush.horizontalGradient(
+                            0.0f to Color.Transparent,
+                            0.45f to rimColor.copy(alpha = 0.18f * safeAlpha),
+                            1.0f to rimColor.copy(alpha = (if (isDarkTheme) 0.42f else 0.46f) * safeAlpha),
+                            startX = -tailLen - headR * 0.22f,
+                            endX = headR,
+                        ),
+                        style = Stroke(width = 0.95.dp.toPx()),
+                    )
+                    // Ön baş specular parlama noktası
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.88f * safeAlpha),
+                        radius = headR * 0.23f,
+                        center = Offset(headR * 0.26f, -headR * 0.26f),
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.52f * safeAlpha),
+                        radius = headR * 0.10f,
+                        center = Offset(-headR * 0.16f, headR * 0.24f),
+                    )
+                }
+            }
+        }
+
+        DropletStyle.CLUSTER -> {
+            val mainR = 7.8.dp.toPx() * volScale
+            val spreadPx = 24.dp.toPx() * volScale.coerceIn(0.75f, 1.75f)
+            val minSatR = 2.1.dp.toPx()
+            // Etrafta/arkada hafif farklı parabolik yörüngelerde uçan uydu su damlacıkları
+            for (spec in clusterSatelliteSpecs(drop.ml, drop.id)) {
+                val satPos = clusterSatellitePosition(
+                    start = drop.start,
+                    control = drop.control,
+                    end = drop.end,
+                    spec = spec,
+                    easedProgress = eased,
+                    spreadPx = spreadPx,
+                )
+                val satR = (mainR * spec.radiusRatio).coerceAtLeast(minSatR)
+                drawGlossyWaterSphere(
+                    center = Offset(satPos.x, satPos.y),
+                    radius = satR,
+                    alpha = (safeAlpha * spec.alphaFactor).coerceIn(0f, 1f),
+                    isDarkTheme = isDarkTheme,
+                    rimWidthPx = 0.75.dp.toPx(),
+                )
+            }
+            // Merkezde yumuşak yuvarlak ana sıvı damlası
+            val ss = bubbleSquashStretch(drop.progress)
+            rotate(degrees = angleDeg, pivot = Offset(pos.x, pos.y)) {
+                scale(scaleX = ss.along, scaleY = ss.across, pivot = Offset(pos.x, pos.y)) {
+                    drawGlossyWaterSphere(
+                        center = Offset(pos.x, pos.y),
+                        radius = mainR,
+                        alpha = safeAlpha,
+                        isDarkTheme = isDarkTheme,
+                        rimWidthPx = 1.05.dp.toPx(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Parlak radial gradyan, ince kenar ışıltısı (rim light) ve specular beyaz parlama noktalı cam su küresi. */
+private fun DrawScope.drawGlossyWaterSphere(
+    center: Offset,
+    radius: Float,
+    alpha: Float,
+    isDarkTheme: Boolean,
+    rimWidthPx: Float,
+) {
+    if (radius <= 0.5f || alpha <= 0.01f) return
+    val highlightColor = AbColors.Aqua2
+    val midColor = if (isDarkTheme) AbColors.Aqua1 else AbColors.Teal
+    val deepColor = if (isDarkTheme) AbColors.Teal else AbColors.Ocean
+    val rimColor = if (isDarkTheme) Color.White else AbColors.DeepTeal
+
+    drawCircle(
+        brush = Brush.radialGradient(
+            0.0f to Color.White.copy(alpha = 0.84f * alpha),
+            0.28f to highlightColor.copy(alpha = 0.96f * alpha),
+            0.68f to midColor.copy(alpha = 0.95f * alpha),
+            1.0f to deepColor.copy(alpha = 0.92f * alpha),
+            center = Offset(center.x - radius * 0.26f, center.y - radius * 0.26f),
+            radius = (radius * 1.45f).coerceAtLeast(1f),
+        ),
+        radius = radius,
+        center = center,
+    )
+    drawCircle(
+        color = rimColor.copy(alpha = (if (isDarkTheme) 0.45f else 0.44f) * alpha),
+        radius = (radius - rimWidthPx * 0.5f).coerceAtLeast(0.5f),
+        center = center,
+        style = Stroke(width = rimWidthPx),
+    )
+    // Specular beyaz parlama noktası + minik ikincil yansıma
+    drawCircle(
+        color = Color.White.copy(alpha = 0.88f * alpha),
+        radius = radius * 0.24f,
+        center = Offset(center.x - radius * 0.30f, center.y - radius * 0.30f),
+    )
+    if (radius >= 4.dp.toPx()) {
+        drawCircle(
+            color = Color.White.copy(alpha = 0.52f * alpha),
+            radius = radius * 0.10f,
+            center = Offset(center.x + radius * 0.25f, center.y + radius * 0.27f),
+        )
+    }
+}
+
+/**
+ * Gerçek fizik yönünde ters damla + yumuşak yuvarlatılmış akış kuyruğu yolu:
+ * Dolgun yuvarlak gövde (0, 0) merkezli önde (+X), sivri ucu olmayan yuvarlatılmış kuyruk arkada (-X).
+ */
+private fun fluidTailPath(headRadius: Float, tailLength: Float): Path = Path().apply {
+    val r = headRadius
+    val k = 0.5522848f * r
+    val tailTipHalf = r * 0.16f
+    moveTo(0f, -r)
+    // Ön dolgun yarım daire (+X yönünde)
+    cubicTo(k, -r, r, -k, r, 0f)
+    cubicTo(r, k, k, r, 0f, r)
+    // Alt yumuşak daralan kuyruk (-X yönünde)
+    cubicTo(-tailLength * 0.35f, r * 0.92f, -tailLength * 0.78f, r * 0.34f, -tailLength, tailTipHalf)
+    // Sivri olmayan yuvarlatılmış kuyruk ucu
+    cubicTo(-tailLength - r * 0.22f, tailTipHalf * 0.85f, -tailLength - r * 0.22f, -tailTipHalf * 0.85f, -tailLength, -tailTipHalf)
+    // Üst yumuşak daralan kuyruk
+    cubicTo(-tailLength * 0.78f, -r * 0.34f, -tailLength * 0.35f, -r * 0.92f, 0f, -r)
+    close()
+}
+
+/** Su yüzeyine çarpma anında yukarı/yana sıçrayıp yerçekimiyle sönümlenen minik sıçrama boncukları. */
+private fun DrawScope.drawImpactSplash(
+    splash: ImpactSplash,
+    isDarkTheme: Boolean,
+) {
+    val volScale = dropletVolumeScale(splash.ml).coerceIn(0.7f, 1.85f)
+    val spreadPx = 28.dp.toPx() * volScale
+    val gravityPx = 68.dp.toPx() * volScale
+    val baseBeadR = 3.2.dp.toPx() * volScale
+    val beadColor = if (isDarkTheme) AbColors.Aqua2 else AbColors.Teal
+    val rimColor = if (isDarkTheme) Color.White else AbColors.DeepTeal
+
+    for (spec in impactSplashBeadSpecs(splash.style, splash.ml, splash.id)) {
+        val frame = splashBeadFrame(spec, splash.progress, spreadPx, gravityPx)
+        if (frame.alpha <= 0.01f) continue
+        val r = (baseBeadR * spec.radiusRatio * frame.scale).coerceAtLeast(0.8f)
+        val cx = splash.origin.x + frame.offsetX
+        val cy = splash.origin.y + frame.offsetY
+        drawCircle(
+            color = beadColor.copy(alpha = 0.92f * frame.alpha),
+            radius = r,
+            center = Offset(cx, cy),
+        )
+        drawCircle(
+            color = rimColor.copy(alpha = 0.35f * frame.alpha),
+            radius = r,
+            center = Offset(cx, cy),
+            style = Stroke(width = 0.6.dp.toPx()),
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.85f * frame.alpha),
+            radius = r * 0.32f,
+            center = Offset(cx - r * 0.25f, cy - r * 0.25f),
+        )
     }
 }

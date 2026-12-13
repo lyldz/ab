@@ -2,6 +2,14 @@
 
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
+## [0.5.4] - 2026-12-13
+### Added
+- Eski sivri uçlu uçan damla yerine 3 yeni organik su damlası stili: **Küre** (cam su küresi + squash & stretch + 2 inci kabarcık), **Kuyruk** (gerçek fizik yönünde dolgun yuvarlak gövde önde, şeffaflaşan yumuşak kuyruk arkada + 2 boncuk) ve varsayılan **Serpinti** (merkez ana damla + miktara göre 3–6 uydu damlacık).
+- Su yüzeyine çarpma anında yukarı/yana sıçrayıp yerçekimiyle sönümlenen çarpma sıçrama boncukları (3 stilde de; Serpinti'de daha zengin).
+- Ayarlar ekranında **Dolum çalkantısı** altına 3 seçenekli **Damla efekti stili** seçicisi (`SettingsStore` ve JSON yedekleme uyumlu).
+### Changed
+- Hem su ekleme hem de Bugünkü Zaman Çizelgesi'nden geri alma (undo) uçan damlaları seçili stile ve hacim ölçeklemesine (`200 ml = 1.0x`, `400 ml = 2.0x`) göre çizilir.
+
 ## [0.5.3] - 2026-12-13
 ### Added
 - Eklenen ve geri alınan su miktarına (ml) göre ölçeklenen uçan damla boyutu ve çarpma/çekilme çalkantısı (`200 ml = 1.0x`, `400 ml = 2.0x`, `0.55x–2.6x` aralığı).

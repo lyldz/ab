@@ -1,0 +1,1 @@
+Three new organic flying water droplet styles (Bubble, Tail, and default Splash) with gravity-driven impact splash beads, applied to both add and undo animations with volume scaling, plus a new Droplet effect style selector in Settings with backup support.

@@ -1,0 +1,1 @@
+Eski sivri damla yerine 3 yeni organik su damlası efekti stili (Küre, Kuyruk ve varsayılan Serpinti), çarpma anında yerçekimli sıçrama boncukları, ekleme ve geri alma animasyonlarında hacim ölçeklemesi uyumu ve Ayarlar'da yedekleme destekli Damla efekti stili seçicisi eklendi.

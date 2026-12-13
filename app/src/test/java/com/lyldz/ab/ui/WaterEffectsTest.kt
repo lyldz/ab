@@ -186,4 +186,89 @@ class WaterEffectsTest {
         assertEquals(2.0f, undoDropletDynamicScale(0f, 400), 1e-5f)
         assertTrue(undoDropletDynamicScale(1f, 200) < undoDropletDynamicScale(0f, 200))
     }
+
+    @Test fun dropletStyle_parsesIdsCaseInsensitivelyAndFallsBackToCluster() {
+        assertEquals(DropletStyle.CLUSTER, DropletStyle.DEFAULT)
+        assertEquals(DropletStyle.BUBBLE, DropletStyle.fromId("bubble"))
+        assertEquals(DropletStyle.TAIL, DropletStyle.fromId("TAIL"))
+        assertEquals(DropletStyle.CLUSTER, DropletStyle.fromId("  Cluster "))
+        assertEquals(DropletStyle.CLUSTER, DropletStyle.fromId(null))
+        assertEquals(DropletStyle.CLUSTER, DropletStyle.fromId(""))
+        assertEquals(DropletStyle.CLUSTER, DropletStyle.fromId("unknown_style"))
+    }
+
+    @Test fun bubbleSquashStretch_stretchesMidFlightAndPreservesArea() {
+        val start = bubbleSquashStretch(0f)
+        val mid = bubbleSquashStretch(0.5f)
+        val end = bubbleSquashStretch(1f)
+
+        assertEquals(1f, start.along, 1e-5f)
+        assertEquals(1f, start.across, 1e-5f)
+        assertTrue(mid.along > 1.1f)
+        assertTrue(mid.across < 0.95f)
+        assertEquals(1f, mid.along * mid.across, 1e-4f)
+        assertEquals(1f, end.along, 1e-4f)
+        assertEquals(1f, end.across, 1e-4f)
+    }
+
+    @Test fun clusterSatellites_scaleCountWithVolumeAndConvergeAtEndpoints() {
+        assertEquals(2, clusterSatelliteCount(100))
+        assertEquals(3, clusterSatelliteCount(200))
+        assertEquals(4, clusterSatelliteCount(300))
+        assertEquals(5, clusterSatelliteCount(350))
+        assertEquals(6, clusterSatelliteCount(500))
+
+        val specs200 = clusterSatelliteSpecs(200, seed = 2L)
+        val specs400 = clusterSatelliteSpecs(400, seed = 2L)
+        assertEquals(3, specs200.size)
+        assertEquals(5, specs400.size)
+        assertTrue(specs400.all { it.radiusRatio in 0.2f..0.7f && it.lagT > 0f })
+
+        // Farklı tohumlar yanal işareti çevirir
+        val flipped = clusterSatelliteSpecs(200, seed = 3L)
+        assertEquals(-specs200.first().lateralOffsetRatio, flipped.first().lateralOffsetRatio, 1e-5f)
+
+        // Uydu damlacıklar başlangıçta start'tan çıkar, ortada ayrılır, sonda end'e kavuşur
+        val start = Point2D(200f, 700f)
+        val end = Point2D(200f, 300f)
+        val control = dropletControlPoint(start, end, arcSide = 1f)
+        val spec = specs200.first()
+        val p0 = clusterSatellitePosition(start, control, end, spec, easedProgress = 0f, spreadPx = 30f)
+        val pMid = clusterSatellitePosition(start, control, end, spec, easedProgress = 0.5f, spreadPx = 30f)
+        val p1 = clusterSatellitePosition(start, control, end, spec, easedProgress = 1f, spreadPx = 30f)
+        val mainMid = quadraticBezierPoint(start, control, end, 0.5f)
+
+        assertEquals(start.x, p0.x, 1e-4f)
+        assertEquals(start.y, p0.y, 1e-4f)
+        assertTrue(pMid.x != mainMid.x || pMid.y != mainMid.y)
+        assertEquals(end.x, p1.x, 1e-4f)
+        assertEquals(end.y, p1.y, 1e-4f)
+    }
+
+    @Test fun impactSplash_clusterIsRicherAndBeadsFollowGravityArc() {
+        val cluster200 = impactSplashBeadSpecs(DropletStyle.CLUSTER, 200)
+        val cluster400 = impactSplashBeadSpecs(DropletStyle.CLUSTER, 400)
+        val bubble200 = impactSplashBeadSpecs(DropletStyle.BUBBLE, 200)
+        val tail200 = impactSplashBeadSpecs(DropletStyle.TAIL, 200)
+
+        assertTrue(cluster200.size > bubble200.size)
+        assertTrue(cluster400.size > cluster200.size)
+        assertEquals(bubble200.size, tail200.size)
+        assertTrue(cluster400.all { it.vyRatio < 0f && it.radiusRatio > 0f })
+
+        val spec = cluster200.first()
+        val f0 = splashBeadFrame(spec, progress = 0f, spreadPx = 30f, gravityPx = 80f)
+        val fEarly = splashBeadFrame(spec, progress = 0.25f, spreadPx = 30f, gravityPx = 80f)
+        val fEnd = splashBeadFrame(spec, progress = 1f, spreadPx = 30f, gravityPx = 80f)
+
+        assertEquals(0f, f0.offsetX, 1e-5f)
+        assertEquals(0f, f0.offsetY, 1e-5f)
+        assertEquals(1f, f0.alpha, 1e-5f)
+        // İlk aşamada yukarı fırlar (offsetY < 0)
+        assertTrue(fEarly.offsetY < 0f)
+        // Yerçekimiyle aşağı kıvrılır ve sonunda tamamen sönümlenir
+        assertTrue(fEnd.offsetY > fEarly.offsetY)
+        assertEquals(0f, fEnd.alpha, 1e-5f)
+        assertTrue(fEnd.scale < f0.scale)
+    }
 }
