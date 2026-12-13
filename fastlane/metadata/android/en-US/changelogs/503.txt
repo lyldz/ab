@@ -1,0 +1,1 @@
+Volume-scaled flying water droplets and surface ripples (200 ml = 1x, 400 ml = 2x), one-tap undo on the latest filled circle in Today's Timeline with a reverse droplet flying back from the orb, haptic feedback, and a longer default undo banner duration.
