@@ -124,4 +124,66 @@ class WaterEffectsTest {
         // Tüm damlalar indi → gerçek değere eşit
         assertEquals(800, visualDrankMlForFlight(actualDrankMl = 800, hasFlyingDroplets = false, burstBaseDrankMl = 400, landedBurstMl = 400))
     }
+
+    @Test fun dropletVolumeScale_matchesReferenceAndBounds() {
+        // 200 ml referans 1.0x, 400 ml tam 2.0x
+        assertEquals(1.0f, dropletVolumeScale(200), 1e-5f)
+        assertEquals(2.0f, dropletVolumeScale(400), 1e-5f)
+        assertEquals(1.5f, dropletVolumeScale(300), 1e-5f)
+        assertEquals(2.5f, dropletVolumeScale(500), 1e-5f)
+
+        // Alt sınır: 50-100 ml görünür kalır (0.55x)
+        assertEquals(DROPLET_MIN_SCALE, dropletVolumeScale(0), 1e-5f)
+        assertEquals(DROPLET_MIN_SCALE, dropletVolumeScale(50), 1e-5f)
+        assertEquals(DROPLET_MIN_SCALE, dropletVolumeScale(100), 1e-5f)
+
+        // Üst sınır: 600-2000 ml ekranı kaplamaz (2.6x)
+        assertEquals(DROPLET_MAX_SCALE, dropletVolumeScale(600), 1e-5f)
+        assertEquals(DROPLET_MAX_SCALE, dropletVolumeScale(1000), 1e-5f)
+        assertEquals(DROPLET_MAX_SCALE, dropletVolumeScale(2000), 1e-5f)
+    }
+
+    @Test fun rippleImpulseForVolume_scalesWithMlAndSofterOnUndo() {
+        val add100 = rippleImpulseForVolume(100, isUndo = false)
+        val add200 = rippleImpulseForVolume(200, isUndo = false)
+        val add400 = rippleImpulseForVolume(400, isUndo = false)
+        val undo200 = rippleImpulseForVolume(200, isUndo = true)
+        val undo400 = rippleImpulseForVolume(400, isUndo = true)
+
+        assertTrue(add100 < add200)
+        assertTrue(add200 < add400)
+        assertTrue(undo200 > 0f && undo200 < add200)
+        assertTrue(undo400 > undo200 && undo400 < add400)
+    }
+
+    @Test fun undoDropletTrajectoryAndFade_detachesOutwardAndScalesByMl() {
+        val start = Point2D(200f, 350f)
+        val end = Point2D(70f, 700f)
+        val control = undoDropletControlPoint(start, end, arcSide = -1f)
+
+        // Önce su yüzeyinden hafifçe yukarı ve sola kopar
+        assertTrue(control.y < start.y)
+        assertTrue(control.x < (start.x + end.x) * 0.5f)
+
+        // Başlangıç/bitiş noktaları ve ilerleme eğrisi
+        assertEquals(0f, easeOutUndoDroplet(0f), 0f)
+        assertEquals(1f, easeOutUndoDroplet(1f), 0f)
+        val p0 = quadraticBezierPoint(start, control, end, easeOutUndoDroplet(0f))
+        val p1 = quadraticBezierPoint(start, control, end, easeOutUndoDroplet(1f))
+        assertEquals(start.x, p0.x, 1e-4f)
+        assertEquals(start.y, p0.y, 1e-4f)
+        assertEquals(end.x, p1.x, 1e-4f)
+        assertEquals(end.y, p1.y, 1e-4f)
+
+        // İlk yarıda tam görünür, sonunda yumuşakça sönümlenir
+        assertEquals(1f, undoDropletAlpha(0f), 1e-5f)
+        assertEquals(1f, undoDropletAlpha(0.5f), 1e-5f)
+        assertTrue(undoDropletAlpha(0.75f) in 0.2f..0.8f)
+        assertEquals(0f, undoDropletAlpha(1f), 1e-5f)
+
+        // Miktara göre ölçek: 400 ml geri alma damlası 200 ml'nin 2 katıdır
+        assertEquals(1.0f, undoDropletDynamicScale(0f, 200), 1e-5f)
+        assertEquals(2.0f, undoDropletDynamicScale(0f, 400), 1e-5f)
+        assertTrue(undoDropletDynamicScale(1f, 200) < undoDropletDynamicScale(0f, 200))
+    }
 }

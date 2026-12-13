@@ -1,0 +1,1 @@
+Eklenen ve silinen su miktarına göre ölçeklenen uçan damla ve çalkantı efekti (200 ml = 1x, 400 ml = 2x), Bugünkü Zaman Çizelgesi'ndeki en son dolu daireye tek dokunuşla geri alma ve küreden o daireye uçan tersine damla animasyonu eklendi.

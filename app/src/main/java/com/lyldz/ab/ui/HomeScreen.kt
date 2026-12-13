@@ -30,6 +30,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.offset
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.border
@@ -159,18 +162,26 @@ fun HomeScreen(
     val s = today.settings
     val context = LocalContext.current
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     var undoBanner by remember { mutableStateOf<Triple<Long, String, () -> Unit>?>(null) }
     var custom by rememberSaveable { mutableStateOf(openCustom) }
     var rootBounds by remember { mutableStateOf<Rect?>(null) }
     var orbBounds by remember { mutableStateOf<Rect?>(null) }
     var addButtonBounds by remember { mutableStateOf<Rect?>(null) }
+    var latestTimelineCircleBounds by remember { mutableStateOf<Rect?>(null) }
     val flyingDroplets = remember { mutableStateListOf<FlyingDroplet>() }
+    val undoDroplets = remember { mutableStateListOf<FlyingDroplet>() }
     var nextDropletId by remember { mutableLongStateOf(0L) }
+    var lastChangeMl by remember { mutableIntStateOf(0) }
     var burstBaseDrankMl by remember { mutableIntStateOf(today.drankMl) }
     var landedBurstMl by remember { mutableIntStateOf(0) }
     var prevDrankMl by remember { mutableIntStateOf(today.drankMl) }
     LaunchedEffect(today.drankMl, s.motionWater) {
-        if (!s.motionWater || today.drankMl < prevDrankMl) {
+        if (!s.motionWater) {
+            flyingDroplets.clear()
+            undoDroplets.clear()
+            landedBurstMl = 0
+        } else if (today.drankMl < prevDrankMl) {
             flyingDroplets.clear()
             landedBurstMl = 0
         }
@@ -187,6 +198,7 @@ fun HomeScreen(
                     val elapsedMs = ((now - start) / 1_000_000L).coerceAtLeast(0L)
                     if (hasDropletImpacted(elapsedMs, drop.durationMs)) {
                         flyingDroplets.removeAt(i)
+                        lastChangeMl = drop.ml
                         landedBurstMl += drop.ml
                     } else {
                         flyingDroplets[i] = drop.copy(
@@ -199,6 +211,28 @@ fun HomeScreen(
             }
         }
         landedBurstMl = 0
+    }
+    LaunchedEffect(undoDroplets.isNotEmpty()) {
+        if (undoDroplets.isEmpty()) return@LaunchedEffect
+        while (undoDroplets.isNotEmpty()) {
+            withFrameNanos { now ->
+                var i = undoDroplets.lastIndex
+                while (i >= 0) {
+                    val drop = undoDroplets[i]
+                    val start = if (drop.startNanos == 0L) now else drop.startNanos
+                    val elapsedMs = ((now - start) / 1_000_000L).coerceAtLeast(0L)
+                    if (hasDropletImpacted(elapsedMs, drop.durationMs)) {
+                        undoDroplets.removeAt(i)
+                    } else {
+                        undoDroplets[i] = drop.copy(
+                            startNanos = start,
+                            progress = dropletProgress(elapsedMs, drop.durationMs),
+                        )
+                    }
+                    i--
+                }
+            }
+        }
     }
     val visualDrankMl = visualDrankMlForFlight(
         actualDrankMl = today.drankMl,
@@ -247,11 +281,63 @@ fun HomeScreen(
         undoBanner = Triple(System.nanoTime(), message, undo)
     }
 
+    fun spawnUndoDroplet(ml: Int, targetBounds: Rect? = latestTimelineCircleBounds ?: addButtonBounds) {
+        val root = rootBounds
+        val orbRect = orbBounds
+        if (!s.motionWater || root == null || orbRect == null || orbRect.isEmpty) return
+        val id = ++nextDropletId
+        val orbOuter = minOf(orbRect.width, orbRect.height) / 2f
+        val ringInsetPx = with(density) { ORB_RING_INSET_DP.dp.toPx() }
+        val orbInner = orbInnerRadius(orbOuter, ringInsetPx)
+        val orbCenterX = orbRect.center.x - root.left
+        val orbCenterY = orbRect.center.y - root.top
+        val surfaceFraction = visualFraction.coerceIn(0.08f, 0.94f)
+        val end = if (targetBounds != null && !targetBounds.isEmpty) {
+            Point2D(
+                x = targetBounds.center.x - root.left,
+                y = targetBounds.center.y - root.top,
+            )
+        } else {
+            Point2D(
+                x = orbCenterX,
+                y = orbCenterY + orbOuter * 1.15f,
+            )
+        }
+        val arcSide = if (end.x >= orbCenterX) 1f else -1f
+        val start = Point2D(
+            x = orbCenterX + orbInner * 0.12f * arcSide,
+            y = orbWaterSurfaceY(orbCenterY, orbInner, surfaceFraction),
+        )
+        val control = undoDropletControlPoint(start, end, arcSide = arcSide)
+        undoDroplets.add(
+            FlyingDroplet(
+                id = id,
+                ml = ml,
+                start = start,
+                control = control,
+                end = end,
+                durationMs = UNDO_DROPLET_MS,
+            ),
+        )
+    }
+
+    fun performUndo(targetEntry: Intake? = null) {
+        val entry = targetEntry ?: today.entries.maxByOrNull { it.id } ?: return
+        undoBanner = null
+        lastChangeMl = entry.ml
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        flyingDroplets.clear()
+        landedBurstMl = 0
+        spawnUndoDroplet(entry.ml)
+        if (targetEntry != null) onDelete(entry) else onUndo()
+    }
+
     // Asıl denetim repository'de; burada yalnızca "Eklendi" geri-al hapını ve uçan damla efektini yönetmek için bakılır.
     fun add(ml: Int, beverage: Int = BEVERAGE_WATER) {
         val allowed = canAdd(today.drankMl, ml, today.capMl)
         onAdd(ml, beverage)
         if (!allowed) return
+        lastChangeMl = ml
         val root = rootBounds
         val orbRect = orbBounds
         val btnRect = addButtonBounds
@@ -287,7 +373,7 @@ fun HomeScreen(
                 ),
             )
         }
-        showUndo(context.getString(R.string.added_vol, fmtVol(ml, s.unit)), onUndo)
+        showUndo(context.getString(R.string.added_vol, fmtVol(ml, s.unit))) { performUndo() }
     }
 
     val remaining = today.goalMl - today.drankMl
@@ -392,6 +478,7 @@ fun HomeScreen(
                         motion = s.motionWater,
                         waveAnimation = s.waterWaveAnimation,
                         showOverflow = s.showOverflowEffect,
+                        lastChangeMl = lastChangeMl,
                     ) { overWater ->
                         val primaryColor = if (overWater) Color.White else if (Ab.isDark) Color(0xFFF0F9FF) else AbColors.Navy
                         val secondaryColor = if (overWater) Color.White.copy(alpha = 0.92f) else Ab.muted
@@ -450,7 +537,16 @@ fun HomeScreen(
 
                 val nextAt = plan?.nextAtMin
                 val nextNeed = if (plan != null) paceMl(today.goalMl, s.windowStartMin, s.windowEndMin, plan.nextAtMin) - today.drankMl else 0
-                TimelineCard(today.entries, nextAt, nextNeed, streak, s.unit) { editing = it }
+                TimelineCard(
+                    entries = today.entries,
+                    nextAtMin = nextAt,
+                    nextNeedMl = nextNeed,
+                    streak = streak,
+                    unit = s.unit,
+                    onEntry = { editing = it },
+                    onUndoLatest = { performUndo(it) },
+                    onLatestCircleBounds = { latestTimelineCircleBounds = it },
+                )
 
                 val pill = RoundedCornerShape(999.dp)
                 val addDesc = stringResource(R.string.add_ml, fmtMl(s.cupMl))
@@ -502,21 +598,26 @@ fun HomeScreen(
                 }
 
             }
-            // Su ekleme uçan damla katmanı: yalnızca su eklendiğinde parabolik yayla WaterOrb yüzeyine uçar
-            if (flyingDroplets.isNotEmpty()) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val dropW = 16.dp.toPx()
-                    val dropH = 21.dp.toPx()
-                    val shape = dropPath(dropW, dropH)
+            // Su ekleme ve geri alma uçan damla katmanı: en üst z-index'te, kırpılmadan miktara göre ölçeklenerek çizilir
+            val isDarkTheme = Ab.isDark
+            if (flyingDroplets.isNotEmpty() || undoDroplets.isNotEmpty()) {
+                Canvas(Modifier.fillMaxSize().zIndex(2f)) {
+                    val baseDropW = 16.dp.toPx()
+                    val baseDropH = 21.dp.toPx()
                     for (drop in flyingDroplets) {
+                        val volScale = dropletVolumeScale(drop.ml)
+                        val dropW = baseDropW * volScale
+                        val dropH = baseDropH * volScale
+                        val shape = dropPath(dropW, dropH)
                         val eased = easeInOutDroplet(drop.progress)
                         val pos = quadraticBezierPoint(drop.start, drop.control, drop.end, eased)
                         val tan = quadraticBezierTangent(drop.start, drop.control, drop.end, eased)
+                        val trailScale = volScale.coerceIn(0.65f, 1.85f)
                         for (step in 1..2) {
                             val trailT = (eased - step * 0.06f).coerceAtLeast(0f)
                             val trailPos = quadraticBezierPoint(drop.start, drop.control, drop.end, trailT)
                             val trailAlpha = (0.34f - step * 0.11f) * (1f - drop.progress * 0.35f)
-                            val trailR = (4.2f - step * 1.1f).dp.toPx()
+                            val trailR = (4.2f - step * 1.1f).dp.toPx() * trailScale
                             drawCircle(
                                 color = AbColors.Aqua1.copy(alpha = trailAlpha.coerceAtLeast(0f)),
                                 radius = trailR,
@@ -547,15 +648,77 @@ fun HomeScreen(
                             }
                         }
                     }
+                    for (drop in undoDroplets) {
+                        val alpha = undoDropletAlpha(drop.progress)
+                        if (alpha <= 0.01f) continue
+                        val dynScale = undoDropletDynamicScale(drop.progress, drop.ml)
+                        val dropW = baseDropW * dynScale
+                        val dropH = baseDropH * dynScale
+                        val shape = dropPath(dropW, dropH)
+                        val eased = easeOutUndoDroplet(drop.progress)
+                        val pos = quadraticBezierPoint(drop.start, drop.control, drop.end, eased)
+                        val tan = quadraticBezierTangent(drop.start, drop.control, drop.end, eased)
+                        val trailScale = dynScale.coerceIn(0.6f, 1.85f)
+                        val trailColor = if (isDarkTheme) AbColors.Aqua1 else AbColors.Teal
+                        for (step in 1..2) {
+                            val trailT = (eased - step * 0.06f).coerceAtLeast(0f)
+                            val trailPos = quadraticBezierPoint(drop.start, drop.control, drop.end, trailT)
+                            val trailAlpha = (0.36f - step * 0.12f) * alpha
+                            val trailR = (4.0f - step * 1.0f).dp.toPx() * trailScale
+                            drawCircle(
+                                color = trailColor.copy(alpha = trailAlpha.coerceAtLeast(0f)),
+                                radius = trailR,
+                                center = Offset(trailPos.x, trailPos.y),
+                            )
+                        }
+                        val angleDeg = (atan2(tan.y.toDouble(), tan.x.toDouble()) * 180.0 / PI).toFloat() + 90f
+                        val gradColors = if (isDarkTheme) {
+                            listOf(
+                                AbColors.Aqua2.copy(alpha = alpha),
+                                AbColors.Aqua1.copy(alpha = alpha),
+                                AbColors.Teal.copy(alpha = alpha),
+                            )
+                        } else {
+                            listOf(
+                                AbColors.Aqua1.copy(alpha = alpha),
+                                AbColors.Teal.copy(alpha = alpha),
+                                AbColors.Ocean.copy(alpha = alpha),
+                            )
+                        }
+                        rotate(degrees = angleDeg, pivot = Offset(pos.x, pos.y)) {
+                            translate(left = pos.x - dropW / 2f, top = pos.y - dropH / 2f) {
+                                drawPath(
+                                    path = shape,
+                                    brush = Brush.verticalGradient(
+                                        colors = gradColors,
+                                        startY = 0f,
+                                        endY = dropH,
+                                    ),
+                                )
+                                if (!isDarkTheme) {
+                                    drawPath(
+                                        path = shape,
+                                        color = AbColors.DeepTeal.copy(alpha = 0.45f * alpha),
+                                        style = Stroke(width = 1.dp.toPx()),
+                                    )
+                                }
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.82f * alpha),
+                                    radius = dropW * 0.14f,
+                                    center = Offset(dropW * 0.38f, dropH * 0.56f),
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            // düğmeleri kapatmayan, 1.8 sn'de kaybolan ince üst geri-al hapı
+            // düğmeleri kapatmayan ince üst geri-al hapı
             val currentUndo = undoBanner
             AnimatedVisibility(
                 visible = currentUndo != null,
                 enter = fadeIn() + slideInVertically { -it / 2 },
                 exit = fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).zIndex(3f),
             ) {
                 currentUndo?.let { (_, msg, action) ->
                     val pillShape = RoundedCornerShape(999.dp)
@@ -611,6 +774,9 @@ fun HomeScreen(
             onSave = { ml, minute, beverage -> editing = null; onEdit(e, ml, minute, beverage) },
             onDelete = {
                 editing = null
+                lastChangeMl = e.ml
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                spawnUndoDroplet(e.ml)
                 onDelete(e)
                 showUndo(context.getString(R.string.deleted_vol, fmtVol(e.ml, s.unit))) { onRestore(e) }
             },
@@ -705,15 +871,28 @@ private fun HintBubble(text: String) {
     }
 }
 
-/** Bugünün kayıtları: çizgi üzerinde onay işaretli düğümler, son düğüm sıradaki hatırlatma; çoksa yatay kayar. */
+/** Bugünün kayıtları: çizgi üzerinde onay işaretli düğümler, en son dolu daireye tek dokunuşla geri alma; çoksa yatay kayar. */
 @Composable
-private fun TimelineCard(entries: List<Intake>, nextAtMin: Int?, nextNeedMl: Int, streak: Int, unit: Int = UNIT_ML, onEntry: (Intake) -> Unit) {
+private fun TimelineCard(
+    entries: List<Intake>,
+    nextAtMin: Int?,
+    nextNeedMl: Int,
+    streak: Int,
+    unit: Int = UNIT_ML,
+    onEntry: (Intake) -> Unit,
+    onUndoLatest: (Intake) -> Unit = {},
+    onLatestCircleBounds: (Rect?) -> Unit = {},
+) {
     val shape = RoundedCornerShape(24.dp)
     val context = LocalContext.current
     val sorted = entries.sortedBy { it.atMs }
+    val latestId = sorted.lastOrNull()?.id
     val scroll = rememberScrollState()
     val lineC = Ab.line
-    LaunchedEffect(sorted.size) { scroll.animateScrollTo(scroll.maxValue) }
+    LaunchedEffect(sorted.size) {
+        if (sorted.isEmpty()) onLatestCircleBounds(null)
+        scroll.animateScrollTo(scroll.maxValue)
+    }
     Column(
         Modifier.fillMaxWidth().shadow(6.dp, shape, ambientColor = AbColors.Navy.copy(alpha = 0.08f), spotColor = AbColors.Navy.copy(alpha = 0.08f))
             .clip(shape).background(Ab.card).border(1.dp, Ab.line, shape).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -745,7 +924,16 @@ private fun TimelineCard(entries: List<Intake>, nextAtMin: Int?, nextNeedMl: Int
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     sorted.forEach { e ->
-                        TimelineNode(done = true, time = fmtTime(minuteOfDay(e.atMs)), detail = fmtVol(e.ml, unit), onClick = { onEntry(e) })
+                        val isLatest = e.id == latestId
+                        TimelineNode(
+                            done = true,
+                            time = fmtTime(minuteOfDay(e.atMs)),
+                            detail = fmtVol(e.ml, unit),
+                            isLatest = isLatest,
+                            onClick = if (isLatest) ({ onUndoLatest(e) }) else ({ onEntry(e) }),
+                            onLongClick = if (isLatest) ({ onEntry(e) }) else null,
+                            onCircleBounds = if (isLatest) ({ onLatestCircleBounds(it) }) else null,
+                        )
                     }
                     if (nextAtMin != null) {
                         TimelineNode(
@@ -785,27 +973,60 @@ private fun CupPickerIcon(color: Color) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TimelineNode(done: Boolean, time: String, detail: String, onClick: (() -> Unit)? = null) {
+private fun TimelineNode(
+    done: Boolean,
+    time: String,
+    detail: String,
+    isLatest: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onCircleBounds: ((Rect) -> Unit)? = null,
+) {
     val faint = Ab.faint
     val cardC = Ab.card
-    val entryDesc = if (onClick != null) stringResource(R.string.tl_entry_desc, time, detail) else null
+    val isDark = Ab.isDark
+    val entryDesc = when {
+        isLatest && onClick != null -> stringResource(R.string.undo_last_vol_desc, detail)
+        onClick != null -> stringResource(R.string.tl_entry_desc, time, detail)
+        else -> null
+    }
     Column(
         Modifier.width(76.dp).heightIn(min = 48.dp).let {
             if (onClick != null) {
-                it.clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClick = onClick)
-                    .semantics(mergeDescendants = true) { entryDesc?.let { d -> contentDescription = d } }
+                val clickMod = if (onLongClick != null) {
+                    it.clip(RoundedCornerShape(12.dp))
+                        .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    it.clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onClick)
+                }
+                clickMod.semantics(mergeDescendants = true) { entryDesc?.let { d -> contentDescription = d } }
             } else {
                 it
             }
         }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Canvas(Modifier.size(32.dp)) {
+        Canvas(
+            Modifier.size(32.dp).let { mod ->
+                if (onCircleBounds != null) mod.onGloballyPositioned { onCircleBounds(it.boundsInRoot()) } else mod
+            },
+        ) {
             val r = size.minDimension / 2f
             if (done) {
-                drawCircle(Brush.linearGradient(listOf(AbColors.Aqua1, AbColors.Aqua2)), r)
+                if (isLatest) {
+                    // En son dolu daire: tek dokunuşla geri alınabilir olduğunu hissettiren ince vurgu halkası
+                    drawCircle(
+                        color = (if (isDark) AbColors.Aqua1 else AbColors.Teal).copy(alpha = 0.55f),
+                        radius = r - 0.8.dp.toPx(),
+                        style = Stroke(width = 1.6.dp.toPx()),
+                    )
+                    drawCircle(Brush.linearGradient(listOf(AbColors.Aqua1, AbColors.Aqua2)), r - 2.6.dp.toPx())
+                } else {
+                    drawCircle(Brush.linearGradient(listOf(AbColors.Aqua1, AbColors.Aqua2)), r)
+                }
                 val check = Path().apply {
                     moveTo(size.width * .30f, size.height * .52f)
                     lineTo(size.width * .44f, size.height * .66f)

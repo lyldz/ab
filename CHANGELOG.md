@@ -2,6 +2,14 @@
 
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
+## [0.5.3] - 2026-12-13
+### Added
+- Eklenen ve geri alınan su miktarına (ml) göre ölçeklenen uçan damla boyutu ve çarpma/çekilme çalkantısı (`200 ml = 1.0x`, `400 ml = 2.0x`, `0.55x–2.6x` aralığı).
+- Ana ekrandaki "Bugünkü Zaman Çizelgesi" kartında en son dolu daireye tek dokunuşla geri alma (ince vurgu halkası, hafif dokunsal geri bildirim, uzun basınca düzenleme).
+### Changed
+- Geri alma tersine damlası kırpılmayan üst katmana taşındı: `WaterOrb` su yüzeyinden miktara göre ölçeklenerek kopar, parabolik yayla doğrudan dokunulan zaman çizelgesi dairesine uçar ve su yüzeyinde çekilme dalgası oluşturur.
+- Üstteki geçici geri-al hapının varsayılan görünme süresi `1.8 sn` → `3.6 sn` olarak güncellendi.
+
 ## [0.5.2] - 2026-12-13
 ### Added
 - Su eklemede düğmeden `WaterOrb` su yüzeyine parabolik (Quadratic Bezier) yayla uçan turkuaz damla ve çarpma anında senkron seviye/çalkantı yükselişi (`motionWater` ayarına duyarlı).

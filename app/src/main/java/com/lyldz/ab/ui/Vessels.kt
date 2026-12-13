@@ -11,8 +11,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -76,14 +74,6 @@ private fun glassPath(w: Float, h: Float): Path = Path().apply {
     quadraticBezierTo(l2, b, l2, b - rad)
     close()
 }
-
-private data class UndoDetachingDrop(
-    val id: Long,
-    val surfaceFraction: Float,
-    val side: Float,
-    val startNanos: Long = 0L,
-    val progress: Float = 0f,
-)
 
 private fun waveSurfaceY(
     x: Float,
@@ -154,6 +144,7 @@ fun WaterOrb(
     motion: Boolean = true,
     waveAnimation: Boolean = true,
     showOverflow: Boolean = true,
+    lastChangeMl: Int = 0,
     centerContent: @Composable (overWater: Boolean) -> Unit = {},
 ) {
     // Sistem "animasyon ölçeği" kapalıyken (pil tasarrufu, geliştirici seçeneği) Compose'un animate*
@@ -165,54 +156,7 @@ fun WaterOrb(
     val waveGain by rememberSmoothed(waveAmplitudeTarget(waveAnimation))
     val phaseA by rememberPhase(4600, enabled = waveAnimation)
     val phaseB by rememberPhase(6400, reverse = true, enabled = waveAnimation)
-    val ripple by rememberFillRipple(fraction, enabled = motion)
-
-    // Geri alma / silme anında su yüzeyi kenarından kopup soluklaşan küçük damlacıklar
-    val undoDrops = remember { mutableStateListOf<UndoDetachingDrop>() }
-    val prevUndoFraction = remember { mutableFloatStateOf(fraction) }
-    val nextUndoId = remember { mutableLongStateOf(0L) }
-    LaunchedEffect(fraction, motion) {
-        val prev = prevUndoFraction.floatValue
-        prevUndoFraction.floatValue = fraction
-        if (!motion) {
-            undoDrops.clear()
-            return@LaunchedEffect
-        }
-        if (waterChangeDirection(prev, fraction) == WaterChangeDirection.DECREASE) {
-            val id = nextUndoId.longValue + 1L
-            nextUndoId.longValue = id
-            val side = if (id % 2L == 0L) -1f else 1f
-            undoDrops.add(
-                UndoDetachingDrop(
-                    id = id,
-                    surfaceFraction = prev.coerceIn(0.06f, 0.94f),
-                    side = side,
-                ),
-            )
-        }
-    }
-    LaunchedEffect(undoDrops.isNotEmpty()) {
-        if (undoDrops.isEmpty()) return@LaunchedEffect
-        while (undoDrops.isNotEmpty()) {
-            withFrameNanos { now ->
-                var i = undoDrops.lastIndex
-                while (i >= 0) {
-                    val item = undoDrops[i]
-                    val start = if (item.startNanos == 0L) now else item.startNanos
-                    val elapsedMs = ((now - start) / 1_000_000L).coerceAtLeast(0L)
-                    if (elapsedMs >= UNDO_DROPLET_MS) {
-                        undoDrops.removeAt(i)
-                    } else {
-                        undoDrops[i] = item.copy(
-                            startNanos = start,
-                            progress = dropletProgress(elapsedMs, UNDO_DROPLET_MS),
-                        )
-                    }
-                    i--
-                }
-            }
-        }
-    }
+    val ripple by rememberFillRipple(fraction, enabled = motion, lastChangeMl = lastChangeMl)
 
     val card = Ab.card
     val lineC = Ab.line
@@ -464,30 +408,6 @@ fun WaterOrb(
                     }
                 }
 
-                // Geri alma / silme tersine efekti: su yüzeyi kenarından kopup soluklaşan küçük damlacık
-                for (drop in undoDrops) {
-                    val frame = undoDropletFrame(drop.progress)
-                    if (frame.alpha > 0.02f) {
-                        val originX = c.x + inner * 0.56f * drop.side
-                        val originY = orbWaterSurfaceY(c.y, inner, drop.surfaceFraction)
-                        val dropCenter = Offset(
-                            x = originX + inner * frame.offsetXRatio * drop.side,
-                            y = originY + inner * frame.offsetYRatio,
-                        )
-                        val r = 4.4.dp.toPx() * frame.scale
-                        drawCircle(
-                            color = (if (dark) AbColors.Aqua1 else AbColors.Teal).copy(alpha = 0.85f * frame.alpha),
-                            radius = r,
-                            center = dropCenter,
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.78f * frame.alpha),
-                            radius = (r * 0.34f).coerceAtLeast(0.8.dp.toPx()),
-                            center = dropCenter + Offset(-r * 0.28f, -r * 0.28f),
-                        )
-                    }
-                }
-
                 // sol üstte yumuşak cam yansıması (minimalist derinlik)
                 val arcInset = inner * 0.14f
                 drawArc(
@@ -557,21 +477,30 @@ fun WaterOrb(
     }
 }
 
-/** Su eklendiğinde (~1,4 sn) sönümlenen zarif dolum çalkantısı ("Dolum çalkantısı" ayarı); telefonun eğimine/ivmeölçere bağlı değildir. */
+/** Su eklendiğinde veya geri alındığında (~1,4 sn) sönümlenen, miktara göre ölçeklenen dolum/çekilme çalkantısı. */
 @Composable
-private fun rememberFillRipple(fraction: Float, enabled: Boolean): State<Float> {
+private fun rememberFillRipple(fraction: Float, enabled: Boolean, lastChangeMl: Int = 0): State<Float> {
     val ripple = remember { mutableFloatStateOf(0f) }
     val prev = remember { mutableFloatStateOf(fraction) }
+    val changeMl by rememberUpdatedState(lastChangeMl)
     LaunchedEffect(fraction, enabled) {
         if (!enabled) {
             ripple.floatValue = 0f
             prev.floatValue = fraction
             return@LaunchedEffect
         }
+        val direction = waterChangeDirection(prev.floatValue, fraction)
         val delta = fraction - prev.floatValue
         prev.floatValue = fraction
-        if (delta > 0.005f) {
-            ripple.floatValue = (ripple.floatValue + (delta * 4f).coerceIn(0.4f, 1f)).coerceAtMost(1f)
+        if (direction != WaterChangeDirection.NONE) {
+            val isUndo = direction == WaterChangeDirection.DECREASE
+            val impulse = if (changeMl > 0) {
+                rippleImpulseForVolume(changeMl, isUndo = isUndo)
+            } else {
+                val base = (abs(delta) * 4f).coerceIn(0.4f, 1f)
+                if (isUndo) base * 0.72f else base
+            }
+            ripple.floatValue = (ripple.floatValue + impulse).coerceAtMost(1.6f)
             var last = 0L
             while (ripple.floatValue > 0.01f) {
                 infiniteFrame { now ->
