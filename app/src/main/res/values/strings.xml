@@ -371,6 +371,8 @@
     <string name="droplet_style_bubble">Bubble</string>
     <string name="droplet_style_tail">Tail</string>
     <string name="droplet_style_cluster">Splash</string>
+    <string name="droplet_preview_replay">Tap to replay</string>
+    <string name="droplet_preview_cd">Live droplet animation preview, tap to replay</string>
     <string name="set_water_wave">Continuous water waves</string>
     <string name="desc_water_wave">Animates calm waves inside the orb; turn off for reduced motion.</string>
     <string name="set_overflow_effect">Goal overflow effect</string>

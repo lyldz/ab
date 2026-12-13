@@ -371,6 +371,8 @@
     <string name="droplet_style_bubble">Küre</string>
     <string name="droplet_style_tail">Kuyruk</string>
     <string name="droplet_style_cluster">Serpinti</string>
+    <string name="droplet_preview_replay">Tekrar izlemek için dokun</string>
+    <string name="droplet_preview_cd">Canlı damla animasyonu önizlemesi, tekrar izlemek için dokun</string>
     <string name="set_water_wave">Sürekli su dalgası</string>
     <string name="desc_water_wave">Küre içindeki sakin dalga animasyonunu açar/kapatır.</string>
     <string name="set_overflow_effect">Hedef aşımı taşma efekti</string>

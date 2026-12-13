@@ -8,11 +8,11 @@ import kotlin.math.sin
 
 /** Uçan su damlası görsel stilleri (DataStore ve JSON yedekleme ile uyumlu kararlı kimlikler). */
 enum class DropletStyle(val id: String) {
-    /** Seçenek 1 — Cam Su Küresi: sivri ucu olmayan, hareket yönünde hafifçe esneyen parlak cam küre + 2 inci kabarcık. */
+    /** Seçenek 1 — Cam Su Küresi: tek büyük yarı saydam cam küre (izsiz) + çarpmada eş merkezli dalga halkası. */
     BUBBLE("bubble"),
-    /** Seçenek 2 — Ters Damla + Yumuşak Akış Kuyruğu: dolgun yuvarlak gövde önde, şeffaflaşan yumuşak kuyruk arkada + 2 boncuk. */
+    /** Seçenek 2 — Akış Kuyruğu: Bezier eğrisini izleyen uzun, incelen su şeridi + ince baş ve yönlü çarpma sıçraması. */
     TAIL("tail"),
-    /** Seçenek 3 — Çoklu Sıvı Serpintisi (varsayılan): yuvarlak ana damla + farklı yörüngelerde uçan damlacıklar ve zengin çarpma sıçraması. */
+    /** Seçenek 3 — Çoklu Sıvı Serpintisi (varsayılan): genişçe açılan 5–7 damlacık + zengin taç sıçraması (7–8 boncuk). */
     CLUSTER("cluster"),
     ;
 
@@ -29,12 +29,22 @@ enum class DropletStyle(val id: String) {
 
 /** Su efekti anahtarlarının ve animasyon kinematiğinin saf mantığı (birim test edilebilir). */
 
-internal const val DROPLET_FLIGHT_MS = 310L
+internal const val DROPLET_FLIGHT_MS = 520L
 internal const val UNDO_DROPLET_MS = 520L
-internal const val SPLASH_DURATION_MS = 340L
+internal const val SPLASH_DURATION_MS = 380L
 internal const val DROPLET_REFERENCE_ML = 200f
 internal const val DROPLET_MIN_SCALE = 0.55f
 internal const val DROPLET_MAX_SCALE = 2.6f
+
+internal const val BUBBLE_BASE_RADIUS_DP = 14f
+internal const val TAIL_HEAD_RADIUS_DP = 7f
+internal const val TAIL_RIBBON_LENGTH_DP = 58f
+internal const val TAIL_MIN_OPACITY = 0.35f
+internal const val TAIL_MAX_OPACITY = 0.75f
+internal const val CLUSTER_MAIN_RADIUS_DP = 6.2f
+internal const val CLUSTER_BASE_SPREAD_DP = 66f
+internal const val CLUSTER_MIN_SPREAD_DP = 55f
+internal const val CLUSTER_MAX_SPREAD_DP = 80f
 
 /**
  * Eklenen veya silinen su miktarına (ml) göre damla boyut çarpanı:
@@ -266,25 +276,121 @@ internal data class ClusterSatelliteSpec(
 )
 
 /**
- * Çoklu sıvı serpintisindeki uydu damlacık sayısı:
- * <150 ml → 2, 150..274 ml (200 ml) → 3, 275..349 ml → 4, 350..499 ml → 5, 500 ml+ → 6.
+ * Çoklu sıvı serpintisindeki uydu damlacık sayısı (ana damla + uydular = 5..7 damla):
+ * <200 ml → 4 uydu (toplam 5), 200..349 ml → 5 uydu (toplam 6), 350 ml+ → 6 uydu (toplam 7).
  */
 internal fun clusterSatelliteCount(ml: Int): Int = when {
-    ml >= 500 -> 6
-    ml >= 350 -> 5
-    ml >= 275 -> 4
-    ml >= 150 -> 3
-    else -> 2
+    ml >= 350 -> 6
+    ml >= 200 -> 5
+    else -> 4
 }
 
+/** Çoklu sıvı serpintisindeki toplam uçan damla sayısı (ana damla + uydular): 5..7 arası. */
+internal fun clusterTotalDropletCount(ml: Int): Int = 1 + clusterSatelliteCount(ml)
+
+/** Çoklu sıvı serpintisi yelpaze genişliği (dp): hacme göre ölçeklenir, her zaman 55..80 dp aralığındadır. */
+internal fun clusterSpreadDp(ml: Int): Float =
+    (CLUSTER_BASE_SPREAD_DP * dropletVolumeScale(ml).coerceIn(0.85f, 1.22f))
+        .coerceIn(CLUSTER_MIN_SPREAD_DP, CLUSTER_MAX_SPREAD_DP)
+
 private val CLUSTER_BASE_SPECS = listOf(
-    ClusterSatelliteSpec(radiusRatio = 0.52f, lagT = 0.055f, lateralOffsetRatio = -0.68f, arcLiftRatio = -0.20f, alphaFactor = 0.94f),
-    ClusterSatelliteSpec(radiusRatio = 0.44f, lagT = 0.095f, lateralOffsetRatio = 0.72f, arcLiftRatio = 0.14f, alphaFactor = 0.90f),
-    ClusterSatelliteSpec(radiusRatio = 0.34f, lagT = 0.145f, lateralOffsetRatio = -0.28f, arcLiftRatio = 0.28f, alphaFactor = 0.84f),
-    ClusterSatelliteSpec(radiusRatio = 0.40f, lagT = 0.075f, lateralOffsetRatio = 0.96f, arcLiftRatio = -0.28f, alphaFactor = 0.88f),
-    ClusterSatelliteSpec(radiusRatio = 0.30f, lagT = 0.175f, lateralOffsetRatio = -0.92f, arcLiftRatio = 0.18f, alphaFactor = 0.80f),
-    ClusterSatelliteSpec(radiusRatio = 0.26f, lagT = 0.125f, lateralOffsetRatio = 0.42f, arcLiftRatio = -0.36f, alphaFactor = 0.76f),
+    ClusterSatelliteSpec(radiusRatio = 0.62f, lagT = 0.06f, lateralOffsetRatio = -0.96f, arcLiftRatio = -0.34f, alphaFactor = 0.96f),
+    ClusterSatelliteSpec(radiusRatio = 0.56f, lagT = 0.10f, lateralOffsetRatio = 0.98f, arcLiftRatio = -0.22f, alphaFactor = 0.94f),
+    ClusterSatelliteSpec(radiusRatio = 0.48f, lagT = 0.14f, lateralOffsetRatio = -0.58f, arcLiftRatio = 0.34f, alphaFactor = 0.90f),
+    ClusterSatelliteSpec(radiusRatio = 0.46f, lagT = 0.18f, lateralOffsetRatio = 0.64f, arcLiftRatio = 0.38f, alphaFactor = 0.88f),
+    ClusterSatelliteSpec(radiusRatio = 0.40f, lagT = 0.21f, lateralOffsetRatio = -1.00f, arcLiftRatio = 0.16f, alphaFactor = 0.84f),
+    ClusterSatelliteSpec(radiusRatio = 0.36f, lagT = 0.24f, lateralOffsetRatio = 0.32f, arcLiftRatio = -0.42f, alphaFactor = 0.82f),
 )
+
+/** Akış kuyruğu (TAIL) için Bezier eğrisi boyunca örneklenen şerit kesiti. */
+internal data class TailRibbonSample(
+    val point: Point2D,
+    val normalX: Float,
+    val normalY: Float,
+    /** 0 = ince kuyruk ucu, 1 = başa bitişik en kalın kesit. */
+    val widthFactor: Float,
+    /** TAIL_MIN_OPACITY (0.35) .. TAIL_MAX_OPACITY (0.75) arası kuyruk opaklığı. */
+    val opacity: Float,
+)
+
+/**
+ * Quadratic Bezier uçuş eğrisini takip eden uzun, kavisli ve incelen su şeridi örnekleri üretir.
+ * Örnekler kuyruk ucundan (index 0) baş noktasına (son eleman) doğru sıralıdır.
+ */
+internal fun tailRibbonSamples(
+    start: Point2D,
+    control: Point2D,
+    end: Point2D,
+    easedProgress: Float,
+    targetLengthPx: Float,
+    segments: Int = 16,
+): List<TailRibbonSample> {
+    val headT = easedProgress.coerceIn(0f, 1f)
+    if (headT <= 0.01f || targetLengthPx <= 1f || segments < 2) return emptyList()
+    val approxArcLen = (
+        hypot((control.x - start.x).toDouble(), (control.y - start.y).toDouble()) +
+            hypot((end.x - control.x).toDouble(), (end.y - control.y).toDouble())
+        ).toFloat().coerceAtLeast(1f)
+    val spanT = (targetLengthPx / approxArcLen).coerceIn(0.18f, 0.62f)
+    val tailStartT = (headT - spanT).coerceAtLeast(0f)
+    val actualSpan = headT - tailStartT
+    if (actualSpan <= 0.005f) return emptyList()
+
+    return List(segments + 1) { idx ->
+        val frac = idx.toFloat() / segments.toFloat()
+        val t = tailStartT + actualSpan * frac
+        val pt = quadraticBezierPoint(start, control, end, t)
+        val tan = quadraticBezierTangent(start, control, end, t)
+        val len = hypot(tan.x.toDouble(), tan.y.toDouble()).toFloat().coerceAtLeast(1e-4f)
+        val nx = -tan.y / len
+        val ny = tan.x / len
+        val widthFactor = 0.10f + 0.90f * frac.pow(1.25f)
+        val opacity = TAIL_MIN_OPACITY + (TAIL_MAX_OPACITY - TAIL_MIN_OPACITY) * frac
+        TailRibbonSample(
+            point = pt,
+            normalX = nx,
+            normalY = ny,
+            widthFactor = widthFactor,
+            opacity = opacity,
+        )
+    }
+}
+
+/** Cam küre (BUBBLE) çarpma anında su yüzeyinde genişleyen eş merkezli dalga halkası. */
+internal data class BubbleRippleRing(
+    val radiusRatio: Float,
+    val strokeRatio: Float,
+    val alpha: Float,
+)
+
+/**
+ * BUBBLE çarpma anındaki genişleyen eş merkezli dalga halkaları (boncuk sıçraması yok).
+ * Ana dış halka hemen açılır, ikincil iç halka hafif gecikmeyle eş merkezli olarak izler.
+ */
+internal fun bubbleImpactRippleRings(progress: Float): List<BubbleRippleRing> {
+    val p = progress.coerceIn(0f, 1f)
+    val rings = mutableListOf<BubbleRippleRing>()
+    val outerAlpha = (1f - p).pow(1.35f)
+    if (outerAlpha > 0.01f) {
+        rings += BubbleRippleRing(
+            radiusRatio = 0.28f + 1.08f * (1f - (1f - p).pow(2f)),
+            strokeRatio = (1f - 0.55f * p).coerceAtLeast(0.35f),
+            alpha = outerAlpha,
+        )
+    }
+    val innerP = ((p - 0.16f) / 0.84f).coerceIn(0f, 1f)
+    if (innerP > 0f) {
+        val innerAlpha = (1f - innerP).pow(1.45f) * 0.78f
+        if (innerAlpha > 0.01f) {
+            rings += BubbleRippleRing(
+                radiusRatio = 0.16f + 0.74f * (1f - (1f - innerP).pow(2f)),
+                strokeRatio = (0.78f - 0.42f * innerP).coerceAtLeast(0.28f),
+                alpha = innerAlpha,
+            )
+        }
+    }
+    return rings
+}
 
 /**
  * Verilen hacim ve deterministik tohum (damla kimliği) için uydu damlacık listesi üretir.
@@ -336,35 +442,41 @@ internal data class SplashBeadFrame(
 )
 
 private val SPLASH_CLUSTER_SPECS = listOf(
-    SplashBeadSpec(vxRatio = -0.82f, vyRatio = -0.95f, radiusRatio = 0.92f),
-    SplashBeadSpec(vxRatio = 0.86f, vyRatio = -0.90f, radiusRatio = 0.88f),
-    SplashBeadSpec(vxRatio = -0.36f, vyRatio = -1.18f, radiusRatio = 1.00f),
-    SplashBeadSpec(vxRatio = 0.40f, vyRatio = -1.12f, radiusRatio = 0.84f),
-    SplashBeadSpec(vxRatio = -1.15f, vyRatio = -0.62f, radiusRatio = 0.68f),
-    SplashBeadSpec(vxRatio = 1.18f, vyRatio = -0.58f, radiusRatio = 0.66f),
-    SplashBeadSpec(vxRatio = 0.06f, vyRatio = -1.26f, radiusRatio = 0.74f),
+    SplashBeadSpec(vxRatio = -1.24f, vyRatio = -0.62f, radiusRatio = 0.72f),
+    SplashBeadSpec(vxRatio = -0.88f, vyRatio = -1.00f, radiusRatio = 0.92f),
+    SplashBeadSpec(vxRatio = -0.44f, vyRatio = -1.22f, radiusRatio = 1.00f),
+    SplashBeadSpec(vxRatio = -0.06f, vyRatio = -1.30f, radiusRatio = 0.86f),
+    SplashBeadSpec(vxRatio = 0.36f, vyRatio = -1.20f, radiusRatio = 0.96f),
+    SplashBeadSpec(vxRatio = 0.84f, vyRatio = -0.98f, radiusRatio = 0.90f),
+    SplashBeadSpec(vxRatio = 1.26f, vyRatio = -0.60f, radiusRatio = 0.70f),
+    SplashBeadSpec(vxRatio = 0.14f, vyRatio = -1.06f, radiusRatio = 0.74f),
 )
 
-private val SPLASH_SIMPLE_SPECS = listOf(
-    SplashBeadSpec(vxRatio = -0.68f, vyRatio = -0.82f, radiusRatio = 0.84f),
-    SplashBeadSpec(vxRatio = 0.72f, vyRatio = -0.78f, radiusRatio = 0.80f),
-    SplashBeadSpec(vxRatio = -0.14f, vyRatio = -1.00f, radiusRatio = 0.74f),
-    SplashBeadSpec(vxRatio = 0.24f, vyRatio = -0.94f, radiusRatio = 0.66f),
+private val SPLASH_TAIL_DIRECTIONAL_SPECS = listOf(
+    SplashBeadSpec(vxRatio = 0.54f, vyRatio = -1.16f, radiusRatio = 0.96f),
+    SplashBeadSpec(vxRatio = 0.96f, vyRatio = -0.92f, radiusRatio = 0.86f),
+    SplashBeadSpec(vxRatio = 1.34f, vyRatio = -0.62f, radiusRatio = 0.70f),
+    SplashBeadSpec(vxRatio = 0.22f, vyRatio = -1.02f, radiusRatio = 0.74f),
+    SplashBeadSpec(vxRatio = -0.24f, vyRatio = -0.64f, radiusRatio = 0.56f),
 )
 
 /**
  * Seçili damla stili ve su miktarına göre çarpma sıçrama boncuklarını döndürür:
- * CLUSTER stilinde daha zengin (5..7 boncuk), BUBBLE ve TAIL stillerinde daha sade (3..4 boncuk).
+ * - BUBBLE: boncuk sıçraması yok (yalnızca genişleyen eş merkezli dalga halkası çizer).
+ * - TAIL: geliş yönüne doğru yönlü sıçrama (4..5 boncuk).
+ * - CLUSTER: zengin taç sıçraması (7..8 boncuk).
  */
 internal fun impactSplashBeadSpecs(
     style: DropletStyle,
     ml: Int,
     seed: Long = 0L,
+    directionSign: Float? = null,
 ): List<SplashBeadSpec> {
-    val flip = if (seed % 2L == 0L) 1f else -1f
+    val flip = directionSign?.let { if (it < 0f) -1f else 1f } ?: if (seed % 2L == 0L) 1f else -1f
     val raw = when (style) {
-        DropletStyle.CLUSTER -> SPLASH_CLUSTER_SPECS.take(if (ml >= 350) 7 else 5)
-        DropletStyle.BUBBLE, DropletStyle.TAIL -> SPLASH_SIMPLE_SPECS.take(if (ml >= 350) 4 else 3)
+        DropletStyle.BUBBLE -> return emptyList()
+        DropletStyle.TAIL -> SPLASH_TAIL_DIRECTIONAL_SPECS.take(if (ml >= 350) 5 else 4)
+        DropletStyle.CLUSTER -> SPLASH_CLUSTER_SPECS.take(if (ml >= 350) 8 else 7)
     }
     return raw.map { it.copy(vxRatio = it.vxRatio * flip) }
 }
