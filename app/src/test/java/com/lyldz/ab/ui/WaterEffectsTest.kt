@@ -84,13 +84,14 @@ class WaterEffectsTest {
     }
 
     @Test fun dropletTiming_progressAndImpactBounds() {
-        assertEquals(0f, dropletProgress(0L, 310L), 0f)
-        assertEquals(0.5f, dropletProgress(155L, 310L), 1e-5f)
-        assertEquals(1f, dropletProgress(500L, 310L), 0f)
-        assertFalse(hasDropletImpacted(0L, 310L))
-        assertFalse(hasDropletImpacted(309L, 310L))
-        assertTrue(hasDropletImpacted(310L, 310L))
-        assertTrue(hasDropletImpacted(400L, 310L))
+        assertEquals(520L, DROPLET_FLIGHT_MS)
+        assertEquals(0f, dropletProgress(0L), 0f)
+        assertEquals(0.5f, dropletProgress(260L), 1e-5f)
+        assertEquals(1f, dropletProgress(700L), 0f)
+        assertFalse(hasDropletImpacted(0L))
+        assertFalse(hasDropletImpacted(519L))
+        assertTrue(hasDropletImpacted(520L))
+        assertTrue(hasDropletImpacted(650L))
 
         assertEquals(0f, easeInOutDroplet(0f), 0f)
         assertEquals(1f, easeInOutDroplet(1f), 0f)
@@ -211,31 +212,46 @@ class WaterEffectsTest {
         assertEquals(1f, end.across, 1e-4f)
     }
 
-    @Test fun clusterSatellites_scaleCountWithVolumeAndConvergeAtEndpoints() {
-        assertEquals(2, clusterSatelliteCount(100))
-        assertEquals(3, clusterSatelliteCount(200))
-        assertEquals(4, clusterSatelliteCount(300))
-        assertEquals(5, clusterSatelliteCount(350))
+    @Test fun clusterSatellites_fanOutFiveToSevenDropletsWithWideSpreadAndStagger() {
+        assertEquals(4, clusterSatelliteCount(100))
+        assertEquals(5, clusterSatelliteCount(200))
+        assertEquals(6, clusterSatelliteCount(350))
         assertEquals(6, clusterSatelliteCount(500))
+
+        // Toplam damla sayısı her zaman 5..7 arasında
+        assertEquals(5, clusterTotalDropletCount(100))
+        assertEquals(6, clusterTotalDropletCount(200))
+        assertEquals(7, clusterTotalDropletCount(400))
+
+        // Yelpaze genişliği her hacimde 55..80 dp aralığında
+        val spread100 = clusterSpreadDp(100)
+        val spread200 = clusterSpreadDp(200)
+        val spread400 = clusterSpreadDp(400)
+        assertTrue(spread100 in 55f..80f)
+        assertTrue(spread200 in 55f..80f)
+        assertTrue(spread400 in 55f..80f)
+        assertTrue(spread400 > spread200)
 
         val specs200 = clusterSatelliteSpecs(200, seed = 2L)
         val specs400 = clusterSatelliteSpecs(400, seed = 2L)
-        assertEquals(3, specs200.size)
-        assertEquals(5, specs400.size)
-        assertTrue(specs400.all { it.radiusRatio in 0.2f..0.7f && it.lagT > 0f })
+        assertEquals(5, specs200.size)
+        assertEquals(6, specs400.size)
+        assertTrue(specs400.all { it.radiusRatio in 0.3f..0.7f && it.lagT > 0f })
+        // Kademeli varış için farklı lagT değerleri
+        assertEquals(specs400.size, specs400.map { it.lagT }.distinct().size)
 
         // Farklı tohumlar yanal işareti çevirir
         val flipped = clusterSatelliteSpecs(200, seed = 3L)
         assertEquals(-specs200.first().lateralOffsetRatio, flipped.first().lateralOffsetRatio, 1e-5f)
 
-        // Uydu damlacıklar başlangıçta start'tan çıkar, ortada ayrılır, sonda end'e kavuşur
+        // Uydu damlacıklar başlangıçta start'tan çıkar, ortada genişçe ayrılır, sonda end'e kavuşur
         val start = Point2D(200f, 700f)
         val end = Point2D(200f, 300f)
         val control = dropletControlPoint(start, end, arcSide = 1f)
         val spec = specs200.first()
-        val p0 = clusterSatellitePosition(start, control, end, spec, easedProgress = 0f, spreadPx = 30f)
-        val pMid = clusterSatellitePosition(start, control, end, spec, easedProgress = 0.5f, spreadPx = 30f)
-        val p1 = clusterSatellitePosition(start, control, end, spec, easedProgress = 1f, spreadPx = 30f)
+        val p0 = clusterSatellitePosition(start, control, end, spec, easedProgress = 0f, spreadPx = spread200)
+        val pMid = clusterSatellitePosition(start, control, end, spec, easedProgress = 0.5f, spreadPx = spread200)
+        val p1 = clusterSatellitePosition(start, control, end, spec, easedProgress = 1f, spreadPx = spread200)
         val mainMid = quadraticBezierPoint(start, control, end, 0.5f)
 
         assertEquals(start.x, p0.x, 1e-4f)
@@ -245,15 +261,56 @@ class WaterEffectsTest {
         assertEquals(end.y, p1.y, 1e-4f)
     }
 
-    @Test fun impactSplash_clusterIsRicherAndBeadsFollowGravityArc() {
+    @Test fun bubbleStyle_largeGlassRadiusAndConcentricRipplesWithNoBeadScatter() {
+        assertTrue(BUBBLE_BASE_RADIUS_DP in 13f..15f)
+        assertTrue(impactSplashBeadSpecs(DropletStyle.BUBBLE, 200).isEmpty())
+        assertTrue(impactSplashBeadSpecs(DropletStyle.BUBBLE, 400).isEmpty())
+
+        val earlyRings = bubbleImpactRippleRings(0.1f)
+        val midRings = bubbleImpactRippleRings(0.5f)
+        val endRings = bubbleImpactRippleRings(1f)
+
+        assertEquals(1, earlyRings.size)
+        assertEquals(2, midRings.size)
+        assertTrue(midRings.first().radiusRatio > earlyRings.first().radiusRatio)
+        assertTrue(midRings.first().alpha < earlyRings.first().alpha)
+        assertTrue(midRings[0].radiusRatio > midRings[1].radiusRatio)
+        assertTrue(endRings.isEmpty())
+    }
+
+    @Test fun tailStyle_curvedRibbonTapersWithConfiguredOpacityAndDirectionalSplash() {
+        assertTrue(TAIL_HEAD_RADIUS_DP in 6f..8f)
+        assertTrue(TAIL_RIBBON_LENGTH_DP in 50f..65f)
+        assertEquals(0.35f, TAIL_MIN_OPACITY, 1e-5f)
+        assertEquals(0.75f, TAIL_MAX_OPACITY, 1e-5f)
+
+        val start = Point2D(40f, 180f)
+        val end = Point2D(260f, 200f)
+        val control = Point2D(150f, 20f)
+        val samples = tailRibbonSamples(start, control, end, easedProgress = 0.65f, targetLengthPx = 120f, segments = 12)
+
+        assertEquals(13, samples.size)
+        assertEquals(TAIL_MIN_OPACITY, samples.first().opacity, 1e-5f)
+        assertEquals(TAIL_MAX_OPACITY, samples.last().opacity, 1e-5f)
+        assertTrue(samples.last().widthFactor > samples.first().widthFactor)
+        assertTrue(samples.all { it.opacity in TAIL_MIN_OPACITY..TAIL_MAX_OPACITY })
+
+        // Yönlü sıçrama: sağa giderken çoğunluk +X, sola giderken çoğunluk -X
+        val rightSplash = impactSplashBeadSpecs(DropletStyle.TAIL, 200, directionSign = 1f)
+        val leftSplash = impactSplashBeadSpecs(DropletStyle.TAIL, 200, directionSign = -1f)
+        assertTrue(rightSplash.size in 4..5)
+        assertTrue(rightSplash.count { it.vxRatio > 0f } > rightSplash.count { it.vxRatio < 0f })
+        assertTrue(leftSplash.count { it.vxRatio < 0f } > leftSplash.count { it.vxRatio > 0f })
+    }
+
+    @Test fun impactSplash_clusterCrownHasSevenToEightBeadsAndFollowsGravityArc() {
         val cluster200 = impactSplashBeadSpecs(DropletStyle.CLUSTER, 200)
         val cluster400 = impactSplashBeadSpecs(DropletStyle.CLUSTER, 400)
-        val bubble200 = impactSplashBeadSpecs(DropletStyle.BUBBLE, 200)
         val tail200 = impactSplashBeadSpecs(DropletStyle.TAIL, 200)
 
-        assertTrue(cluster200.size > bubble200.size)
-        assertTrue(cluster400.size > cluster200.size)
-        assertEquals(bubble200.size, tail200.size)
+        assertEquals(7, cluster200.size)
+        assertEquals(8, cluster400.size)
+        assertTrue(cluster200.size > tail200.size)
         assertTrue(cluster400.all { it.vyRatio < 0f && it.radiusRatio > 0f })
 
         val spec = cluster200.first()

@@ -2,10 +2,12 @@ package com.lyldz.ab.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -37,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,9 +48,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -62,9 +73,12 @@ import com.lyldz.ab.data.Settings
 import com.lyldz.ab.data.Updater
 import com.lyldz.ab.data.WeatherApi
 import com.lyldz.ab.ui.theme.Ab
+import com.lyldz.ab.ui.theme.AbColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
 
 private const val SETTINGS_LAST_END_MIN = 23 * 60 + 30
 
@@ -540,6 +554,7 @@ fun SettingsScreen(
                 motionWater = it
             }
             SettingLabel(stringResource(R.string.set_droplet_style), stringResource(R.string.desc_droplet_style))
+            var previewReplayNonce by remember { mutableIntStateOf(0) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(
                     DropletStyle.BUBBLE to R.string.droplet_style_bubble,
@@ -549,11 +564,20 @@ fun SettingsScreen(
                     FilterChip(
                         selected = dropletStyle == style,
                         enabled = motionWater,
-                        onClick = { dropletStyle = style },
+                        onClick = {
+                            dropletStyle = style
+                            previewReplayNonce++
+                        },
                         label = { Text(stringResource(label)) },
                     )
                 }
             }
+            DropletStylePreview(
+                style = dropletStyle,
+                enabled = motionWater,
+                replayNonce = previewReplayNonce,
+                onReplay = { previewReplayNonce++ },
+            )
             SwitchRow(stringResource(R.string.set_water_wave), waterWaveAnimation, stringResource(R.string.desc_water_wave)) {
                 waterWaveAnimation = it
             }
@@ -839,5 +863,165 @@ internal fun SwitchRow(
             }
         }
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/**
+ * Seçili [DropletStyle] uçuş + çarpma animasyonunu gösteren kompakt canlı önizleme kutusu (~92dp).
+ * Stil çipi değiştirildiğinde otomatik oynar, kutuya dokunulduğunda tekrar eder.
+ */
+@Composable
+private fun DropletStylePreview(
+    style: DropletStyle,
+    enabled: Boolean,
+    replayNonce: Int,
+    onReplay: () -> Unit,
+) {
+    // phase: 0 = bekleme, 1 = uçuş, 2 = çarpma
+    var phase by remember { mutableIntStateOf(0) }
+    var animProgress by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(style, replayNonce, enabled) {
+        if (!enabled) {
+            phase = 0
+            animProgress = 0f
+            return@LaunchedEffect
+        }
+        phase = 1
+        animProgress = 0f
+        var flightStart = 0L
+        while (true) {
+            val done = withFrameNanos { now ->
+                if (flightStart == 0L) flightStart = now
+                val elapsedMs = ((now - flightStart) / 1_000_000L).coerceAtLeast(0L)
+                if (hasDropletImpacted(elapsedMs, DROPLET_FLIGHT_MS)) {
+                    animProgress = 1f
+                    true
+                } else {
+                    animProgress = dropletProgress(elapsedMs, DROPLET_FLIGHT_MS)
+                    false
+                }
+            }
+            if (done) break
+        }
+        phase = 2
+        animProgress = 0f
+        var splashStart = 0L
+        while (true) {
+            val done = withFrameNanos { now ->
+                if (splashStart == 0L) splashStart = now
+                val elapsedMs = ((now - splashStart) / 1_000_000L).coerceAtLeast(0L)
+                if (hasDropletImpacted(elapsedMs, SPLASH_DURATION_MS)) {
+                    animProgress = 1f
+                    true
+                } else {
+                    animProgress = dropletProgress(elapsedMs, SPLASH_DURATION_MS)
+                    false
+                }
+            }
+            if (done) break
+        }
+        phase = 0
+        animProgress = 0f
+    }
+
+    val previewCd = stringResource(R.string.droplet_preview_cd)
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(92.dp)
+            .clip(shape)
+            .background(Color(0xFF071726).copy(alpha = if (enabled) 1f else 0.55f))
+            .border(1.dp, AbColors.Aqua1.copy(alpha = if (enabled) 0.26f else 0.12f), shape)
+            .semantics { contentDescription = previewCd }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onReplay),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            if (w <= 1f || h <= 1f) return@Canvas
+            val surfaceY = h * 0.76f
+            val start = Point2D(w * 0.14f, h * 0.68f)
+            val end = Point2D(w * 0.78f, surfaceY)
+            val control = Point2D(w * 0.46f, h * 0.08f)
+
+            // Alt mini su seviyesi dolgusu
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        AbColors.Teal.copy(alpha = if (enabled) 0.34f else 0.18f),
+                        AbColors.DeepTeal.copy(alpha = if (enabled) 0.68f else 0.36f),
+                    ),
+                    startY = surfaceY,
+                    endY = h,
+                ),
+                topLeft = Offset(0f, surfaceY),
+                size = Size(w, h - surfaceY),
+            )
+            // Mini su yüzeyi çizgisi (çarpma anında hafif dalgalanır)
+            val waveAmp = if (enabled && phase == 2) 3.2.dp.toPx() * (1f - animProgress) else 0f
+            val surfacePath = Path().apply {
+                val steps = 32
+                for (i in 0..steps) {
+                    val x = w * i / steps.toFloat()
+                    val distFromImpact = kotlin.math.abs(x - end.x) / (w * 0.32f).coerceAtLeast(1f)
+                    val envelope = (1f - distFromImpact).coerceIn(0f, 1f)
+                    val y = surfaceY + waveAmp * envelope * sin((distFromImpact * 2.5f - animProgress * 3.5f) * PI.toFloat())
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+            }
+            drawPath(
+                path = surfacePath,
+                color = AbColors.Aqua1.copy(alpha = if (enabled) 0.85f else 0.38f),
+                style = Stroke(width = 1.6.dp.toPx()),
+            )
+            // Sol tarafta kalkış noktası işareti
+            drawCircle(
+                color = AbColors.Aqua1.copy(alpha = if (enabled) 0.28f else 0.14f),
+                radius = 4.5.dp.toPx(),
+                center = Offset(start.x, start.y),
+            )
+
+            if (enabled && phase == 1) {
+                val eased = easeInOutDroplet(animProgress)
+                val alpha = 1f - ((animProgress - 0.88f) / 0.12f).coerceIn(0f, 1f) * 0.35f
+                drawStyledDroplet(
+                    drop = FlyingDroplet(
+                        id = replayNonce.toLong(),
+                        ml = 200,
+                        start = start,
+                        control = control,
+                        end = end,
+                        style = style,
+                        progress = animProgress,
+                    ),
+                    volScale = dropletVolumeScale(200),
+                    eased = eased,
+                    alpha = alpha,
+                    isDarkTheme = true,
+                )
+            } else if (enabled && phase == 2) {
+                drawImpactSplash(
+                    splash = ImpactSplash(
+                        id = replayNonce.toLong(),
+                        origin = end,
+                        ml = 200,
+                        style = style,
+                        impactDirX = 1f,
+                        progress = animProgress,
+                    ),
+                    isDarkTheme = true,
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.droplet_preview_replay),
+            style = MaterialTheme.typography.labelSmall,
+            color = AbColors.Aqua2.copy(alpha = if (enabled) 0.68f else 0.36f),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }

@@ -2,6 +2,13 @@
 
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
+## [0.5.5] - 2026-12-13
+### Added
+- Ayarlar ekranındaki **Damla efekti stili** seçicisinin hemen altına kompakt (`92dp`) canlı önizleme kutusu eklendi: stil çipi değiştiğinde seçili uçuş + çarpma animasyonunu otomatik oynatır ve dokununca tekrar eder.
+### Changed
+- Uçan damla süresi (`310 ms` → `520 ms`) gözle net okunacak şekilde uzatıldı; ml tabanlı hacim ölçeklemesi (`200 ml = 1.0x`, `400 ml = 2.0x`) korundu.
+- 3 damla stili cihazda birbirinden açıkça ayrılacak şekilde yenilendi: **Küre** (izsiz, `14dp` tek büyük yarı saydam cam küre + çarpmada boncuksuz eş merkezli dalga halkası), **Kuyruk** (Bezier eğrisini izleyen `58dp` kavisli ve incelen su şeridi + `7dp` ince baş + yönlü sıçrama) ve **Serpinti** (`55–80dp` yelpazede kademeli ulaşan 5–7 damlacık + 7–8 boncuklu zengin taç sıçraması).
+
 ## [0.5.4] - 2026-12-13
 ### Added
 - Eski sivri uçlu uçan damla yerine 3 yeni organik su damlası stili: **Küre** (cam su küresi + squash & stretch + 2 inci kabarcık), **Kuyruk** (gerçek fizik yönünde dolgun yuvarlak gövde önde, şeffaflaşan yumuşak kuyruk arkada + 2 boncuk) ve varsayılan **Serpinti** (merkez ana damla + miktara göre 3–6 uydu damlacık).
