@@ -27,10 +27,8 @@ import com.lyldz.ab.ui.theme.Ab
 import com.lyldz.ab.ui.theme.AbColors
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -170,7 +168,7 @@ fun HomeScreen(
     var rootBounds by remember { mutableStateOf<Rect?>(null) }
     var orbBounds by remember { mutableStateOf<Rect?>(null) }
     var addButtonBounds by remember { mutableStateOf<Rect?>(null) }
-    var undoButtonBounds by remember { mutableStateOf<Rect?>(null) }
+    var latestTimelineCircleBounds by remember { mutableStateOf<Rect?>(null) }
     val flyingDroplets = remember { mutableStateListOf<FlyingDroplet>() }
     val undoDroplets = remember { mutableStateListOf<FlyingDroplet>() }
     var nextDropletId by remember { mutableLongStateOf(0L) }
@@ -283,7 +281,7 @@ fun HomeScreen(
         undoBanner = Triple(System.nanoTime(), message, undo)
     }
 
-    fun spawnUndoDroplet(ml: Int) {
+    fun spawnUndoDroplet(ml: Int, targetBounds: Rect? = latestTimelineCircleBounds ?: addButtonBounds) {
         val root = rootBounds
         val orbRect = orbBounds
         if (!s.motionWater || root == null || orbRect == null || orbRect.isEmpty) return
@@ -294,23 +292,23 @@ fun HomeScreen(
         val orbCenterX = orbRect.center.x - root.left
         val orbCenterY = orbRect.center.y - root.top
         val surfaceFraction = visualFraction.coerceIn(0.08f, 0.94f)
-        val start = Point2D(
-            x = orbCenterX - orbInner * 0.12f,
-            y = orbWaterSurfaceY(orbCenterY, orbInner, surfaceFraction),
-        )
-        val undoBtn = undoButtonBounds
-        val end = if (undoBtn != null && !undoBtn.isEmpty) {
+        val end = if (targetBounds != null && !targetBounds.isEmpty) {
             Point2D(
-                x = undoBtn.center.x - root.left,
-                y = undoBtn.top + undoBtn.height * 0.35f - root.top,
+                x = targetBounds.center.x - root.left,
+                y = targetBounds.center.y - root.top,
             )
         } else {
             Point2D(
-                x = orbCenterX - orbInner * 0.85f,
+                x = orbCenterX,
                 y = orbCenterY + orbOuter * 1.15f,
             )
         }
-        val control = undoDropletControlPoint(start, end, arcSide = -1f)
+        val arcSide = if (end.x >= orbCenterX) 1f else -1f
+        val start = Point2D(
+            x = orbCenterX + orbInner * 0.12f * arcSide,
+            y = orbWaterSurfaceY(orbCenterY, orbInner, surfaceFraction),
+        )
+        val control = undoDropletControlPoint(start, end, arcSide = arcSide)
         undoDroplets.add(
             FlyingDroplet(
                 id = id,
@@ -323,15 +321,15 @@ fun HomeScreen(
         )
     }
 
-    fun performUndo() {
-        val last = today.entries.maxByOrNull { it.id } ?: return
+    fun performUndo(targetEntry: Intake? = null) {
+        val entry = targetEntry ?: today.entries.maxByOrNull { it.id } ?: return
         undoBanner = null
-        lastChangeMl = last.ml
+        lastChangeMl = entry.ml
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         flyingDroplets.clear()
         landedBurstMl = 0
-        spawnUndoDroplet(last.ml)
-        onUndo()
+        spawnUndoDroplet(entry.ml)
+        if (targetEntry != null) onDelete(entry) else onUndo()
     }
 
     // Asıl denetim repository'de; burada yalnızca "Eklendi" geri-al hapını ve uçan damla efektini yönetmek için bakılır.
@@ -539,78 +537,60 @@ fun HomeScreen(
 
                 val nextAt = plan?.nextAtMin
                 val nextNeed = if (plan != null) paceMl(today.goalMl, s.windowStartMin, s.windowEndMin, plan.nextAtMin) - today.drankMl else 0
-                TimelineCard(today.entries, nextAt, nextNeed, streak, s.unit) { editing = it }
+                TimelineCard(
+                    entries = today.entries,
+                    nextAtMin = nextAt,
+                    nextNeedMl = nextNeed,
+                    streak = streak,
+                    unit = s.unit,
+                    onEntry = { editing = it },
+                    onUndoLatest = { performUndo(it) },
+                    onLatestCircleBounds = { latestTimelineCircleBounds = it },
+                )
 
-                val lastEntry = today.entries.maxByOrNull { it.id }
                 val pill = RoundedCornerShape(999.dp)
                 val addDesc = stringResource(R.string.add_ml, fmtMl(s.cupMl))
                 val pickCupDesc = stringResource(R.string.pick_cup_desc)
-                val undoLastDesc = lastEntry?.let { stringResource(R.string.undo_last_vol_desc, fmtVol(it.ml, s.unit)) }
-                    ?: stringResource(R.string.undo_last_desc)
                 Box(Modifier.fillMaxWidth()) {
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().height(54.dp)
+                            .onGloballyPositioned { addButtonBounds = it.boundsInRoot() }
+                            .shadow(10.dp, pill, ambientColor = AbColors.Aqua1, spotColor = AbColors.Aqua1)
+                            .alpha(if (canAdd(today.drankMl, s.cupMl, today.capMl)) 1f else 0.45f)
+                            .clip(pill).background(Brush.horizontalGradient(listOf(AbColors.Aqua1, AbColors.Aqua2))),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AnimatedVisibility(
-                            visible = lastEntry != null,
-                            enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
-                            exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start),
-                        ) {
-                            Box(
-                                Modifier.padding(end = 10.dp)
-                                    .size(54.dp)
-                                    .onGloballyPositioned { undoButtonBounds = it.boundsInRoot() }
-                                    .clip(CircleShape)
-                                    .background(Ab.card)
-                                    .border(1.dp, Ab.line, CircleShape)
-                                    .clickable(role = Role.Button, onClick = ::performUndo)
-                                    .semantics { contentDescription = undoLastDesc },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                UndoIcon(Ab.strong)
-                            }
-                        }
-                        Row(
+                        Box(
                             Modifier.weight(1f).height(54.dp)
-                                .onGloballyPositioned { addButtonBounds = it.boundsInRoot() }
-                                .shadow(10.dp, pill, ambientColor = AbColors.Aqua1, spotColor = AbColors.Aqua1)
-                                .alpha(if (canAdd(today.drankMl, s.cupMl, today.capMl)) 1f else 0.45f)
-                                .clip(pill).background(Brush.horizontalGradient(listOf(AbColors.Aqua1, AbColors.Aqua2))),
-                            verticalAlignment = Alignment.CenterVertically,
+                                // basınca bardak boyutu kadar ekler, uzun basınca ölçü seçtirir
+                                .combinedClickable(
+                                    role = Role.Button,
+                                    onLongClick = { hintVisible = false; onHintCount(s.maxHints.coerceAtLeast(MAX_HINTS)); cupDialog = true },
+                                ) { add(s.cupMl) }
+                                .semantics { contentDescription = addDesc }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                Modifier.weight(1f).height(54.dp)
-                                    // basınca bardak boyutu kadar ekler, uzun basınca ölçü seçtirir
-                                    .combinedClickable(
-                                        role = Role.Button,
-                                        onLongClick = { hintVisible = false; onHintCount(s.maxHints.coerceAtLeast(MAX_HINTS)); cupDialog = true },
-                                    ) { add(s.cupMl) }
-                                    .semantics { contentDescription = addDesc }
-                                    .padding(horizontal = 16.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    "${stringResource(R.string.add_water)} (${fmtVol(s.cupMl, s.unit)})",
-                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AbColors.Navy,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Box(Modifier.width(1.dp).height(28.dp).background(AbColors.Navy.copy(alpha = 0.18f)))
-                            Box(
-                                Modifier.widthIn(min = 56.dp).height(54.dp)
-                                    .clickable(role = Role.Button) {
-                                        hintVisible = false
-                                        onHintCount(s.maxHints.coerceAtLeast(MAX_HINTS))
-                                        cupDialog = true
-                                    }
-                                    .semantics { contentDescription = pickCupDesc }
-                                    .padding(horizontal = 16.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CupPickerIcon(AbColors.Navy)
-                            }
+                            Text(
+                                "${stringResource(R.string.add_water)} (${fmtVol(s.cupMl, s.unit)})",
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AbColors.Navy,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(Modifier.width(1.dp).height(28.dp).background(AbColors.Navy.copy(alpha = 0.18f)))
+                        Box(
+                            Modifier.widthIn(min = 56.dp).height(54.dp)
+                                .clickable(role = Role.Button) {
+                                    hintVisible = false
+                                    onHintCount(s.maxHints.coerceAtLeast(MAX_HINTS))
+                                    cupDialog = true
+                                }
+                                .semantics { contentDescription = pickCupDesc }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CupPickerIcon(AbColors.Navy)
                         }
                     }
                     // uzun basmayı keşfettirmek için geçici ok işaretli ipucu (ilk birkaç açılışta, bir kez uzun basınca kalkar)
@@ -891,15 +871,28 @@ private fun HintBubble(text: String) {
     }
 }
 
-/** Bugünün kayıtları: çizgi üzerinde onay işaretli düğümler, son düğüm sıradaki hatırlatma; çoksa yatay kayar. */
+/** Bugünün kayıtları: çizgi üzerinde onay işaretli düğümler, en son dolu daireye tek dokunuşla geri alma; çoksa yatay kayar. */
 @Composable
-private fun TimelineCard(entries: List<Intake>, nextAtMin: Int?, nextNeedMl: Int, streak: Int, unit: Int = UNIT_ML, onEntry: (Intake) -> Unit) {
+private fun TimelineCard(
+    entries: List<Intake>,
+    nextAtMin: Int?,
+    nextNeedMl: Int,
+    streak: Int,
+    unit: Int = UNIT_ML,
+    onEntry: (Intake) -> Unit,
+    onUndoLatest: (Intake) -> Unit = {},
+    onLatestCircleBounds: (Rect?) -> Unit = {},
+) {
     val shape = RoundedCornerShape(24.dp)
     val context = LocalContext.current
     val sorted = entries.sortedBy { it.atMs }
+    val latestId = sorted.lastOrNull()?.id
     val scroll = rememberScrollState()
     val lineC = Ab.line
-    LaunchedEffect(sorted.size) { scroll.animateScrollTo(scroll.maxValue) }
+    LaunchedEffect(sorted.size) {
+        if (sorted.isEmpty()) onLatestCircleBounds(null)
+        scroll.animateScrollTo(scroll.maxValue)
+    }
     Column(
         Modifier.fillMaxWidth().shadow(6.dp, shape, ambientColor = AbColors.Navy.copy(alpha = 0.08f), spotColor = AbColors.Navy.copy(alpha = 0.08f))
             .clip(shape).background(Ab.card).border(1.dp, Ab.line, shape).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -931,7 +924,16 @@ private fun TimelineCard(entries: List<Intake>, nextAtMin: Int?, nextNeedMl: Int
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     sorted.forEach { e ->
-                        TimelineNode(done = true, time = fmtTime(minuteOfDay(e.atMs)), detail = fmtVol(e.ml, unit), onClick = { onEntry(e) })
+                        val isLatest = e.id == latestId
+                        TimelineNode(
+                            done = true,
+                            time = fmtTime(minuteOfDay(e.atMs)),
+                            detail = fmtVol(e.ml, unit),
+                            isLatest = isLatest,
+                            onClick = if (isLatest) ({ onUndoLatest(e) }) else ({ onEntry(e) }),
+                            onLongClick = if (isLatest) ({ onEntry(e) }) else null,
+                            onCircleBounds = if (isLatest) ({ onLatestCircleBounds(it) }) else null,
+                        )
                     }
                     if (nextAtMin != null) {
                         TimelineNode(
@@ -942,29 +944,6 @@ private fun TimelineCard(entries: List<Intake>, nextAtMin: Int?, nextNeedMl: Int
                 }
             }
         }
-    }
-}
-
-/** Ana ekrandaki tek dokunuşlu geri al düğmesi için minimalist kavisli geri dönüş oku. */
-@Composable
-private fun UndoIcon(color: Color) {
-    Canvas(Modifier.size(22.dp)) {
-        val k = size.width / 24f
-        val stroke = Stroke(2.0f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val arrowHead = Path().apply {
-            moveTo(8.8f * k, 5.8f * k)
-            lineTo(5.2f * k, 9.4f * k)
-            lineTo(8.8f * k, 13.0f * k)
-        }
-        val shaft = Path().apply {
-            moveTo(5.6f * k, 9.4f * k)
-            lineTo(13.8f * k, 9.4f * k)
-            cubicTo(17.4f * k, 9.4f * k, 19.4f * k, 11.4f * k, 19.4f * k, 13.9f * k)
-            cubicTo(19.4f * k, 16.4f * k, 17.4f * k, 18.4f * k, 13.8f * k, 18.4f * k)
-            lineTo(9.8f * k, 18.4f * k)
-        }
-        drawPath(shaft, color, style = stroke)
-        drawPath(arrowHead, color, style = stroke)
     }
 }
 
@@ -994,27 +973,60 @@ private fun CupPickerIcon(color: Color) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TimelineNode(done: Boolean, time: String, detail: String, onClick: (() -> Unit)? = null) {
+private fun TimelineNode(
+    done: Boolean,
+    time: String,
+    detail: String,
+    isLatest: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onCircleBounds: ((Rect) -> Unit)? = null,
+) {
     val faint = Ab.faint
     val cardC = Ab.card
-    val entryDesc = if (onClick != null) stringResource(R.string.tl_entry_desc, time, detail) else null
+    val isDark = Ab.isDark
+    val entryDesc = when {
+        isLatest && onClick != null -> stringResource(R.string.undo_last_vol_desc, detail)
+        onClick != null -> stringResource(R.string.tl_entry_desc, time, detail)
+        else -> null
+    }
     Column(
         Modifier.width(76.dp).heightIn(min = 48.dp).let {
             if (onClick != null) {
-                it.clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClick = onClick)
-                    .semantics(mergeDescendants = true) { entryDesc?.let { d -> contentDescription = d } }
+                val clickMod = if (onLongClick != null) {
+                    it.clip(RoundedCornerShape(12.dp))
+                        .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    it.clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onClick)
+                }
+                clickMod.semantics(mergeDescendants = true) { entryDesc?.let { d -> contentDescription = d } }
             } else {
                 it
             }
         }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Canvas(Modifier.size(32.dp)) {
+        Canvas(
+            Modifier.size(32.dp).let { mod ->
+                if (onCircleBounds != null) mod.onGloballyPositioned { onCircleBounds(it.boundsInRoot()) } else mod
+            },
+        ) {
             val r = size.minDimension / 2f
             if (done) {
-                drawCircle(Brush.linearGradient(listOf(AbColors.Aqua1, AbColors.Aqua2)), r)
+                if (isLatest) {
+                    // En son dolu daire: tek dokunuşla geri alınabilir olduğunu hissettiren ince vurgu halkası
+                    drawCircle(
+                        color = (if (isDark) AbColors.Aqua1 else AbColors.Teal).copy(alpha = 0.55f),
+                        radius = r - 0.8.dp.toPx(),
+                        style = Stroke(width = 1.6.dp.toPx()),
+                    )
+                    drawCircle(Brush.linearGradient(listOf(AbColors.Aqua1, AbColors.Aqua2)), r - 2.6.dp.toPx())
+                } else {
+                    drawCircle(Brush.linearGradient(listOf(AbColors.Aqua1, AbColors.Aqua2)), r)
+                }
                 val check = Path().apply {
                     moveTo(size.width * .30f, size.height * .52f)
                     lineTo(size.width * .44f, size.height * .66f)
