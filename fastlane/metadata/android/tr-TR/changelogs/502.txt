@@ -1,0 +1,1 @@
+Su eklemede parabolik uçan damla efekti, geri alma/silmede kenardan kopan damlacık, su dalgasıyla maskelenen çift renkli WaterOrb orta metni, %100 hedef parlaması ve akıcı sayaç geçişi eklendi.

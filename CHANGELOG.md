@@ -2,6 +2,14 @@
 
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
+## [0.5.2] - 2026-12-13
+### Added
+- Su eklemede düğmeden `WaterOrb` su yüzeyine parabolik (Quadratic Bezier) yayla uçan turkuaz damla ve çarpma anında senkron seviye/çalkantı yükselişi (`motionWater` ayarına duyarlı).
+- Geri alma (Undo) ve bugünkü kaydı silme işlemlerinde su yüzeyi kenarından kopup soluklaşan damlacık efekti.
+- %100 hedefe ulaşıldığında `WaterOrb` çevresinde yumuşak dış parlama (radial glow) ve akıcı sayaç geçişi.
+### Changed
+- `WaterOrb` ortasındaki opak hap arka planı kaldırılarak su dalgasıyla maskelenen çift renkli (su üstü koyu/açık, su içi yüksek kontrastlı beyaz) orta metin yapısına geçildi.
+
 ## [0.5.1] - 2026-12-12
 ### Changed
 - v0.5.1 sürüm meta verileri ve mağaza sürüm notları güncellendi.
