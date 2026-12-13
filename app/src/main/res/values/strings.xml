@@ -366,6 +366,11 @@
     <string name="desc_language">Switch app language immediately without changing device settings.</string>
     <string name="desc_unit">Display volumes in milliliters (ml) or fluid ounces (fl oz).</string>
     <string name="desc_motion">Brief sloshing in the orb when you add water.</string>
+    <string name="set_droplet_style">Droplet effect style</string>
+    <string name="desc_droplet_style">Choose how flying water droplets look when adding or undoing.</string>
+    <string name="droplet_style_bubble">Bubble</string>
+    <string name="droplet_style_tail">Tail</string>
+    <string name="droplet_style_cluster">Splash</string>
     <string name="set_water_wave">Continuous water waves</string>
     <string name="desc_water_wave">Animates calm waves inside the orb; turn off for reduced motion.</string>
     <string name="set_overflow_effect">Goal overflow effect</string>

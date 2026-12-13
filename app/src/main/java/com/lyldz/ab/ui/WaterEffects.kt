@@ -1,14 +1,37 @@
 package com.lyldz.ab.ui
 
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sin
 
+/** Uçan su damlası görsel stilleri (DataStore ve JSON yedekleme ile uyumlu kararlı kimlikler). */
+enum class DropletStyle(val id: String) {
+    /** Seçenek 1 — Cam Su Küresi: sivri ucu olmayan, hareket yönünde hafifçe esneyen parlak cam küre + 2 inci kabarcık. */
+    BUBBLE("bubble"),
+    /** Seçenek 2 — Ters Damla + Yumuşak Akış Kuyruğu: dolgun yuvarlak gövde önde, şeffaflaşan yumuşak kuyruk arkada + 2 boncuk. */
+    TAIL("tail"),
+    /** Seçenek 3 — Çoklu Sıvı Serpintisi (varsayılan): yuvarlak ana damla + farklı yörüngelerde uçan damlacıklar ve zengin çarpma sıçraması. */
+    CLUSTER("cluster"),
+    ;
+
+    companion object {
+        val DEFAULT: DropletStyle = CLUSTER
+
+        fun fromId(raw: String?): DropletStyle {
+            val normalized = raw?.trim()?.lowercase(Locale.ROOT) ?: return DEFAULT
+            return entries.firstOrNull { it.id == normalized || it.name.equals(normalized, ignoreCase = true) }
+                ?: DEFAULT
+        }
+    }
+}
+
 /** Su efekti anahtarlarının ve animasyon kinematiğinin saf mantığı (birim test edilebilir). */
 
 internal const val DROPLET_FLIGHT_MS = 310L
 internal const val UNDO_DROPLET_MS = 520L
+internal const val SPLASH_DURATION_MS = 340L
 internal const val DROPLET_REFERENCE_ML = 200f
 internal const val DROPLET_MIN_SCALE = 0.55f
 internal const val DROPLET_MAX_SCALE = 2.6f
@@ -218,4 +241,149 @@ internal fun visualDrankMlForFlight(
     val safeActual = actualDrankMl.coerceAtLeast(0)
     if (!hasFlyingDroplets) return safeActual
     return minOf(safeActual, (burstBaseDrankMl + landedBurstMl).coerceAtLeast(0))
+}
+
+/** Cam su küresi ve ana damla için hareket yönünde alan koruyan esneme/basılma (squash & stretch). */
+internal data class SquashStretch(val along: Float, val across: Float)
+
+/**
+ * Uçuş ortasında hareket yönüne doğru hafifçe uzar (`along > 1`), dikey eksende daralır (`across < 1`);
+ * başlangıç ve çarpma anında yuvarlak formuna (1, 1) döner.
+ */
+internal fun bubbleSquashStretch(progress: Float): SquashStretch {
+    val p = progress.coerceIn(0f, 1f)
+    val stretch = 1f + 0.18f * sin(p * PI.toFloat())
+    return SquashStretch(along = stretch, across = 1f / stretch)
+}
+
+/** Çoklu sıvı serpintisindeki her bir uydu damlacığın boyut, gecikme ve yörünge sapma tanımı. */
+internal data class ClusterSatelliteSpec(
+    val radiusRatio: Float,
+    val lagT: Float,
+    val lateralOffsetRatio: Float,
+    val arcLiftRatio: Float,
+    val alphaFactor: Float,
+)
+
+/**
+ * Çoklu sıvı serpintisindeki uydu damlacık sayısı:
+ * <150 ml → 2, 150..274 ml (200 ml) → 3, 275..349 ml → 4, 350..499 ml → 5, 500 ml+ → 6.
+ */
+internal fun clusterSatelliteCount(ml: Int): Int = when {
+    ml >= 500 -> 6
+    ml >= 350 -> 5
+    ml >= 275 -> 4
+    ml >= 150 -> 3
+    else -> 2
+}
+
+private val CLUSTER_BASE_SPECS = listOf(
+    ClusterSatelliteSpec(radiusRatio = 0.52f, lagT = 0.055f, lateralOffsetRatio = -0.68f, arcLiftRatio = -0.20f, alphaFactor = 0.94f),
+    ClusterSatelliteSpec(radiusRatio = 0.44f, lagT = 0.095f, lateralOffsetRatio = 0.72f, arcLiftRatio = 0.14f, alphaFactor = 0.90f),
+    ClusterSatelliteSpec(radiusRatio = 0.34f, lagT = 0.145f, lateralOffsetRatio = -0.28f, arcLiftRatio = 0.28f, alphaFactor = 0.84f),
+    ClusterSatelliteSpec(radiusRatio = 0.40f, lagT = 0.075f, lateralOffsetRatio = 0.96f, arcLiftRatio = -0.28f, alphaFactor = 0.88f),
+    ClusterSatelliteSpec(radiusRatio = 0.30f, lagT = 0.175f, lateralOffsetRatio = -0.92f, arcLiftRatio = 0.18f, alphaFactor = 0.80f),
+    ClusterSatelliteSpec(radiusRatio = 0.26f, lagT = 0.125f, lateralOffsetRatio = 0.42f, arcLiftRatio = -0.36f, alphaFactor = 0.76f),
+)
+
+/**
+ * Verilen hacim ve deterministik tohum (damla kimliği) için uydu damlacık listesi üretir.
+ * Ardışık eklemelerde yanal işaret çevrilerek serpinti doğal şekilde çeşitlenir.
+ */
+internal fun clusterSatelliteSpecs(ml: Int, seed: Long = 0L): List<ClusterSatelliteSpec> {
+    val count = clusterSatelliteCount(ml)
+    val flip = if (seed % 2L == 0L) 1f else -1f
+    return CLUSTER_BASE_SPECS.take(count).map { spec ->
+        spec.copy(lateralOffsetRatio = spec.lateralOffsetRatio * flip)
+    }
+}
+
+/**
+ * Serpinti uydu damlacığının kendi hafif sapmalı parabolik yörüngesindeki anlık konumu.
+ * Uçuş başında başlangıç noktasından çıkar, ortada geride ve yanlarda süzülür, `easedProgress == 1f`
+ * anında su yüzeyindeki hedefe (end) temizce kavuşur.
+ */
+internal fun clusterSatellitePosition(
+    start: Point2D,
+    control: Point2D,
+    end: Point2D,
+    spec: ClusterSatelliteSpec,
+    easedProgress: Float,
+    spreadPx: Float,
+): Point2D {
+    val p = easedProgress.coerceIn(0f, 1f)
+    val satT = (p - spec.lagT * (1f - p)).coerceIn(0f, 1f)
+    val satControl = Point2D(
+        x = control.x + spec.lateralOffsetRatio * spreadPx,
+        y = control.y + spec.arcLiftRatio * spreadPx,
+    )
+    return quadraticBezierPoint(start, satControl, end, satT)
+}
+
+/** Çarpma anında su yüzeyinden yukarı/yana sıçrayan boncukların ilk hız ve boyut oranı. */
+internal data class SplashBeadSpec(
+    val vxRatio: Float,
+    val vyRatio: Float,
+    val radiusRatio: Float,
+)
+
+/** Çarpma sıçrama boncuğunun belirli bir ilerlemedeki konum, opaklık ve ölçek karesi. */
+internal data class SplashBeadFrame(
+    val offsetX: Float,
+    val offsetY: Float,
+    val alpha: Float,
+    val scale: Float,
+)
+
+private val SPLASH_CLUSTER_SPECS = listOf(
+    SplashBeadSpec(vxRatio = -0.82f, vyRatio = -0.95f, radiusRatio = 0.92f),
+    SplashBeadSpec(vxRatio = 0.86f, vyRatio = -0.90f, radiusRatio = 0.88f),
+    SplashBeadSpec(vxRatio = -0.36f, vyRatio = -1.18f, radiusRatio = 1.00f),
+    SplashBeadSpec(vxRatio = 0.40f, vyRatio = -1.12f, radiusRatio = 0.84f),
+    SplashBeadSpec(vxRatio = -1.15f, vyRatio = -0.62f, radiusRatio = 0.68f),
+    SplashBeadSpec(vxRatio = 1.18f, vyRatio = -0.58f, radiusRatio = 0.66f),
+    SplashBeadSpec(vxRatio = 0.06f, vyRatio = -1.26f, radiusRatio = 0.74f),
+)
+
+private val SPLASH_SIMPLE_SPECS = listOf(
+    SplashBeadSpec(vxRatio = -0.68f, vyRatio = -0.82f, radiusRatio = 0.84f),
+    SplashBeadSpec(vxRatio = 0.72f, vyRatio = -0.78f, radiusRatio = 0.80f),
+    SplashBeadSpec(vxRatio = -0.14f, vyRatio = -1.00f, radiusRatio = 0.74f),
+    SplashBeadSpec(vxRatio = 0.24f, vyRatio = -0.94f, radiusRatio = 0.66f),
+)
+
+/**
+ * Seçili damla stili ve su miktarına göre çarpma sıçrama boncuklarını döndürür:
+ * CLUSTER stilinde daha zengin (5..7 boncuk), BUBBLE ve TAIL stillerinde daha sade (3..4 boncuk).
+ */
+internal fun impactSplashBeadSpecs(
+    style: DropletStyle,
+    ml: Int,
+    seed: Long = 0L,
+): List<SplashBeadSpec> {
+    val flip = if (seed % 2L == 0L) 1f else -1f
+    val raw = when (style) {
+        DropletStyle.CLUSTER -> SPLASH_CLUSTER_SPECS.take(if (ml >= 350) 7 else 5)
+        DropletStyle.BUBBLE, DropletStyle.TAIL -> SPLASH_SIMPLE_SPECS.take(if (ml >= 350) 4 else 3)
+    }
+    return raw.map { it.copy(vxRatio = it.vxRatio * flip) }
+}
+
+/**
+ * Çarpma boncuğunun balistik hareketi: başlangıçta yukarı (`vyRatio < 0`) ve yana fırlar,
+ * yerçekimi (`gravityPx`) etkisiyle kıvrılarak aşağı yönelip yumuşakça sönümlenir.
+ */
+internal fun splashBeadFrame(
+    spec: SplashBeadSpec,
+    progress: Float,
+    spreadPx: Float,
+    gravityPx: Float,
+): SplashBeadFrame {
+    val p = progress.coerceIn(0f, 1f)
+    return SplashBeadFrame(
+        offsetX = spec.vxRatio * spreadPx * p,
+        offsetY = spec.vyRatio * spreadPx * p + 0.5f * gravityPx * p * p,
+        alpha = (1f - p).pow(1.5f),
+        scale = (1f - 0.55f * p).coerceAtLeast(0f),
+    )
 }

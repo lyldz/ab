@@ -6,6 +6,7 @@ import com.lyldz.ab.core.MAX_WEIGHT_KG
 import com.lyldz.ab.core.MIN_MANUAL_GOAL_ML
 import com.lyldz.ab.core.MIN_WEIGHT_KG
 import com.lyldz.ab.core.isValidCupMl
+import com.lyldz.ab.ui.DropletStyle
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -35,6 +36,7 @@ object Backup {
             .put("name", s.name)
             .put("themeMode", s.themeMode)
             .put("motionWater", s.motionWater)
+            .put("dropletStyle", s.dropletStyle.id)
             .put("remindersEnabled", s.remindersEnabled)
             .put("language", s.language)
             .put("unit", s.unit)
@@ -106,6 +108,7 @@ object Backup {
             name = so.optString("name", "").take(30),
             themeMode = so.optInt("themeMode", def.themeMode).takeIf { it in 0..2 } ?: def.themeMode,
             motionWater = so.optBoolean("motionWater", def.motionWater),
+            dropletStyle = if (so.has("dropletStyle")) DropletStyle.fromId(so.optString("dropletStyle")) else def.dropletStyle,
             remindersEnabled = so.optBoolean("remindersEnabled", def.remindersEnabled),
             language = so.optString("language", def.language).takeIf { it == "" || it == "tr" || it == "en" } ?: def.language,
             unit = so.optInt("unit", def.unit).takeIf { it in 0..1 } ?: def.unit,

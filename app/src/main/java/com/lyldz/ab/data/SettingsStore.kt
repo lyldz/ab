@@ -26,6 +26,7 @@ import com.lyldz.ab.core.STOP_BEFORE_BED_MIN
 import com.lyldz.ab.core.baseIntervalMin
 import com.lyldz.ab.core.dailyGoalMl
 import com.lyldz.ab.core.isValidCupMl
+import com.lyldz.ab.ui.DropletStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -77,6 +78,8 @@ data class Settings(
     val themeMode: Int = 0, // 0 sistem, 1 açık, 2 koyu
     /** Su eklendiğinde dolum dalgalanma efekti. */
     val motionWater: Boolean = true,
+    /** Uçan su damlası görsel stili (varsayılan: çoklu sıvı serpintisi). */
+    val dropletStyle: DropletStyle = DropletStyle.DEFAULT,
     /** Uygulama içi hatırlatma aç/kapat anahtarı. */
     val remindersEnabled: Boolean = true,
     /** Uygulama dili: "" sistem, "tr" Türkçe, "en" İngilizce. */
@@ -218,6 +221,7 @@ class SettingsStore(private val context: Context) {
             p[NAME] = s.name
             p[THEME] = s.themeMode
             p[MOTION] = s.motionWater
+            p[DROPLET_STYLE] = s.dropletStyle.id
             p[REMINDERS] = s.remindersEnabled
             p[LANGUAGE] = s.language
             p[UNIT] = s.unit
@@ -311,6 +315,7 @@ class SettingsStore(private val context: Context) {
             name = this[NAME] ?: d.name,
             themeMode = this[THEME]?.takeIf { it in 0..2 } ?: d.themeMode,
             motionWater = this[MOTION] ?: d.motionWater,
+            dropletStyle = DropletStyle.fromId(this[DROPLET_STYLE]),
             remindersEnabled = this[REMINDERS] ?: d.remindersEnabled,
             language = this[LANGUAGE]?.takeIf { it == "" || it == "tr" || it == "en" } ?: d.language,
             unit = this[UNIT]?.takeIf { it in 0..1 } ?: d.unit,
@@ -362,6 +367,7 @@ class SettingsStore(private val context: Context) {
         val NAME = stringPreferencesKey("name")
         val THEME = intPreferencesKey("theme_mode")
         val MOTION = booleanPreferencesKey("motion_water")
+        val DROPLET_STYLE = stringPreferencesKey("droplet_style")
         val REMINDERS = booleanPreferencesKey("reminders_enabled")
         val LANGUAGE = stringPreferencesKey("language")
         val UNIT = intPreferencesKey("unit")

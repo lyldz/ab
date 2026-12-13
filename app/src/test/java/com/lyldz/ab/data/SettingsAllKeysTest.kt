@@ -3,6 +3,7 @@ package com.lyldz.ab.data
 import com.lyldz.ab.core.MAX_REMINDER_ML
 import com.lyldz.ab.core.MIN_REMINDER_ML
 import com.lyldz.ab.core.nextPlan
+import com.lyldz.ab.ui.DropletStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -16,7 +17,7 @@ class SettingsAllKeysTest {
     @Test fun everyFieldIsCoveredByThisSuite() {
         // Yeni bir alan eklenirse bu sayı ve aşağıdaki testler birlikte güncellenmeli.
         val fields = Settings::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(48, fields.size)
+        assertEquals(49, fields.size)
     }
 
     @Test fun newSettingsDefaultToTheOldHardcodedValues() {
@@ -27,6 +28,7 @@ class SettingsAllKeysTest {
         assertEquals(3, def.maxHints)
         assertEquals(10, def.networkTimeoutSec)
         assertEquals(6, def.backgroundWeatherTimeoutSec)
+        assertEquals(DropletStyle.CLUSTER, def.dropletStyle)
     }
 
     @Test fun everyNumericSettingClampsAtBothEdges() {
@@ -108,21 +110,31 @@ class SettingsAllKeysTest {
     }
 
     @Test fun backupRoundTripKeepsNewSettingsAndOldBackupsFallBackToDefaults() {
-        val s = def.copy(minReminderMl = 250, maxReminderMl = 900, maxHints = 7, networkTimeoutSec = 20, backgroundWeatherTimeoutSec = 12)
+        val s = def.copy(
+            minReminderMl = 250,
+            maxReminderMl = 900,
+            maxHints = 7,
+            networkTimeoutSec = 20,
+            backgroundWeatherTimeoutSec = 12,
+            dropletStyle = DropletStyle.TAIL,
+        )
         val back = Backup.parse(Backup.toJson(BackupData(emptyList(), emptyList(), s), "t", 1L))!!.settings
         assertEquals(listOf(250, 900, 7, 20, 12), listOf(back.minReminderMl, back.maxReminderMl, back.maxHints, back.networkTimeoutSec, back.backgroundWeatherTimeoutSec))
+        assertEquals(DropletStyle.TAIL, back.dropletStyle)
         val old = """{"format":"ab-backup","version":1,"app":"0.3.11","exportedAt":1,"settings":{"weightKg":80},"intakes":[],"goals":[]}"""
         val o = Backup.parse(old)!!.settings
         assertEquals(80, o.weightKg)
         assertEquals(listOf(100, 500, 3, 10, 6), listOf(o.minReminderMl, o.maxReminderMl, o.maxHints, o.networkTimeoutSec, o.backgroundWeatherTimeoutSec))
+        assertEquals(DropletStyle.CLUSTER, o.dropletStyle)
     }
 
     @Test fun badBackupValuesFallBackToDefaultsWithoutCrashing() {
-        val bad = """{"format":"ab-backup","version":1,"settings":{"minReminderMl":0,"maxReminderMl":-5,"maxHints":999,"networkTimeoutSec":"x","backgroundWeatherTimeoutSec":1e12},"intakes":[],"goals":[]}"""
+        val bad = """{"format":"ab-backup","version":1,"settings":{"minReminderMl":0,"maxReminderMl":-5,"maxHints":999,"networkTimeoutSec":"x","backgroundWeatherTimeoutSec":1e12,"dropletStyle":"bogus"},"intakes":[],"goals":[]}"""
         val o = Backup.parse(bad)
         assertNotNull(o)
         val s = o!!.settings
         assertEquals(listOf(100, 500, 3, 10, 6), listOf(s.minReminderMl, s.maxReminderMl, s.maxHints, s.networkTimeoutSec, s.backgroundWeatherTimeoutSec))
+        assertEquals(DropletStyle.CLUSTER, s.dropletStyle)
     }
 
     @Test fun nextPlanKeepsOldAmountsByDefaultAndHonoursCustomLimits() {

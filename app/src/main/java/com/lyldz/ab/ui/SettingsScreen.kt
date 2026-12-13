@@ -106,6 +106,7 @@ fun SettingsScreen(
     var enableBeverages by rememberSaveable { mutableStateOf(s.enableBeverages) }
 
     var motionWater by rememberSaveable { mutableStateOf(s.motionWater) }
+    var dropletStyle by rememberSaveable { mutableStateOf(s.dropletStyle) }
     var waterWaveAnimation by rememberSaveable { mutableStateOf(s.waterWaveAnimation) }
     var showOverflowEffect by rememberSaveable { mutableStateOf(s.showOverflowEffect) }
     var showHints by rememberSaveable { mutableStateOf(s.showHints) }
@@ -156,6 +157,7 @@ fun SettingsScreen(
         tileToastEnabled = s.tileToastEnabled
         enableBeverages = s.enableBeverages
         motionWater = s.motionWater
+        dropletStyle = s.dropletStyle
         waterWaveAnimation = s.waterWaveAnimation
         showOverflowEffect = s.showOverflowEffect
         showHints = s.showHints
@@ -193,6 +195,7 @@ fun SettingsScreen(
         tileToastEnabled = tileToastEnabled,
         enableBeverages = enableBeverages,
         motionWater = motionWater,
+        dropletStyle = dropletStyle,
         waterWaveAnimation = waterWaveAnimation,
         showOverflowEffect = showOverflowEffect,
         showHints = showHints,
@@ -535,6 +538,21 @@ fun SettingsScreen(
             Text(stringResource(R.string.sub_water_effects), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             SwitchRow(stringResource(R.string.set_motion), motionWater, stringResource(R.string.desc_motion)) {
                 motionWater = it
+            }
+            SettingLabel(stringResource(R.string.set_droplet_style), stringResource(R.string.desc_droplet_style))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(
+                    DropletStyle.BUBBLE to R.string.droplet_style_bubble,
+                    DropletStyle.TAIL to R.string.droplet_style_tail,
+                    DropletStyle.CLUSTER to R.string.droplet_style_cluster,
+                ).forEach { (style, label) ->
+                    FilterChip(
+                        selected = dropletStyle == style,
+                        enabled = motionWater,
+                        onClick = { dropletStyle = style },
+                        label = { Text(stringResource(label)) },
+                    )
+                }
             }
             SwitchRow(stringResource(R.string.set_water_wave), waterWaveAnimation, stringResource(R.string.desc_water_wave)) {
                 waterWaveAnimation = it

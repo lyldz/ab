@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lyldz.ab.core.Activity
+import com.lyldz.ab.ui.DropletStyle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -38,6 +39,7 @@ class SettingsStoreTest {
             name = "Ali",
             themeMode = 2,
             motionWater = false,
+            dropletStyle = DropletStyle.BUBBLE,
             remindersEnabled = false,
             language = "en",
             unit = 1,
@@ -80,6 +82,7 @@ class SettingsStoreTest {
             useActivity = false,
             useWeather = false,
             motionWater = false,
+            dropletStyle = DropletStyle.BUBBLE,
             remindersEnabled = false,
             statusNotificationEnabled = false,
             weatherNotificationEnabled = false,
@@ -140,6 +143,7 @@ class SettingsStoreTest {
                 themeMode = 2,
                 unit = 1,
                 motionWater = false,
+                dropletStyle = DropletStyle.TAIL,
                 waterWaveAnimation = false,
                 customReminderIntervalMin = 90,
                 mlPerKg = 40,
