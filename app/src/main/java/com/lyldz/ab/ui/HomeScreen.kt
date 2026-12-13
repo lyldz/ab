@@ -7,13 +7,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import com.lyldz.ab.ui.theme.Ab
@@ -30,6 +37,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
@@ -64,10 +72,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,10 +112,23 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.YearMonth
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.roundToInt
 
 private const val MAX_HINTS = 3
 private var hintShownThisRun = false
+
+private data class FlyingDroplet(
+    val id: Long,
+    val ml: Int,
+    val start: Point2D,
+    val control: Point2D,
+    val end: Point2D,
+    val durationMs: Long = DROPLET_FLIGHT_MS,
+    val startNanos: Long = 0L,
+    val progress: Float = 0f,
+)
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -134,8 +158,59 @@ fun HomeScreen(
 ) {
     val s = today.settings
     val context = LocalContext.current
+    val density = LocalDensity.current
     var undoBanner by remember { mutableStateOf<Triple<Long, String, () -> Unit>?>(null) }
     var custom by rememberSaveable { mutableStateOf(openCustom) }
+    var rootBounds by remember { mutableStateOf<Rect?>(null) }
+    var orbBounds by remember { mutableStateOf<Rect?>(null) }
+    var addButtonBounds by remember { mutableStateOf<Rect?>(null) }
+    val flyingDroplets = remember { mutableStateListOf<FlyingDroplet>() }
+    var nextDropletId by remember { mutableLongStateOf(0L) }
+    var burstBaseDrankMl by remember { mutableIntStateOf(today.drankMl) }
+    var landedBurstMl by remember { mutableIntStateOf(0) }
+    var prevDrankMl by remember { mutableIntStateOf(today.drankMl) }
+    LaunchedEffect(today.drankMl, s.motionWater) {
+        if (!s.motionWater || today.drankMl < prevDrankMl) {
+            flyingDroplets.clear()
+            landedBurstMl = 0
+        }
+        prevDrankMl = today.drankMl
+    }
+    LaunchedEffect(flyingDroplets.isNotEmpty()) {
+        if (flyingDroplets.isEmpty()) return@LaunchedEffect
+        while (flyingDroplets.isNotEmpty()) {
+            withFrameNanos { now ->
+                var i = flyingDroplets.lastIndex
+                while (i >= 0) {
+                    val drop = flyingDroplets[i]
+                    val start = if (drop.startNanos == 0L) now else drop.startNanos
+                    val elapsedMs = ((now - start) / 1_000_000L).coerceAtLeast(0L)
+                    if (hasDropletImpacted(elapsedMs, drop.durationMs)) {
+                        flyingDroplets.removeAt(i)
+                        landedBurstMl += drop.ml
+                    } else {
+                        flyingDroplets[i] = drop.copy(
+                            startNanos = start,
+                            progress = dropletProgress(elapsedMs, drop.durationMs),
+                        )
+                    }
+                    i--
+                }
+            }
+        }
+        landedBurstMl = 0
+    }
+    val visualDrankMl = visualDrankMlForFlight(
+        actualDrankMl = today.drankMl,
+        hasFlyingDroplets = flyingDroplets.isNotEmpty(),
+        burstBaseDrankMl = burstBaseDrankMl,
+        landedBurstMl = landedBurstMl,
+    )
+    val visualFraction = (visualDrankMl.toFloat() / today.goalMl.coerceAtLeast(1)).coerceAtLeast(0f)
+    val animatedDrankMl by rememberSmoothed(visualDrankMl.toFloat(), epsilon = 0.5f)
+    val shownDrankMl = animatedDrankMl.roundToInt().coerceAtLeast(0)
+    val shownFraction = (animatedDrankMl / today.goalMl.coerceAtLeast(1)).coerceAtLeast(0f)
+    val shownRemaining = today.goalMl - shownDrankMl
     LaunchedEffect(undoBanner?.first) {
         if (undoBanner != null) {
             delay(s.undoBannerMs.toLong())
@@ -172,10 +247,46 @@ fun HomeScreen(
         undoBanner = Triple(System.nanoTime(), message, undo)
     }
 
-    // Asıl denetim repository'de; burada yalnızca "Eklendi" geri-al hapını göstermemek ve düğmeyi sönükleştirmek için bakılır.
+    // Asıl denetim repository'de; burada yalnızca "Eklendi" geri-al hapını ve uçan damla efektini yönetmek için bakılır.
     fun add(ml: Int, beverage: Int = BEVERAGE_WATER) {
+        val allowed = canAdd(today.drankMl, ml, today.capMl)
         onAdd(ml, beverage)
-        if (!canAdd(today.drankMl, ml, today.capMl)) return
+        if (!allowed) return
+        val root = rootBounds
+        val orbRect = orbBounds
+        val btnRect = addButtonBounds
+        val hasCoords = root != null && orbRect != null && btnRect != null && !orbRect.isEmpty && !btnRect.isEmpty
+        if (shouldSpawnDroplet(s.motionWater, allowed, hasCoords) && root != null && orbRect != null && btnRect != null) {
+            if (flyingDroplets.isEmpty()) {
+                burstBaseDrankMl = today.drankMl
+                landedBurstMl = 0
+            }
+            val id = ++nextDropletId
+            val arcSide = if (id % 2L == 0L) -1f else 1f
+            val start = Point2D(
+                x = btnRect.center.x - root.left,
+                y = btnRect.top + btnRect.height * 0.35f - root.top,
+            )
+            val orbOuter = minOf(orbRect.width, orbRect.height) / 2f
+            val ringInsetPx = with(density) { ORB_RING_INSET_DP.dp.toPx() }
+            val orbInner = orbInnerRadius(orbOuter, ringInsetPx)
+            val orbCenterX = orbRect.center.x - root.left
+            val orbCenterY = orbRect.center.y - root.top
+            val end = Point2D(
+                x = orbCenterX + orbInner * 0.08f * arcSide,
+                y = orbWaterSurfaceY(orbCenterY, orbInner, visualFraction),
+            )
+            val control = dropletControlPoint(start, end, arcSide)
+            flyingDroplets.add(
+                FlyingDroplet(
+                    id = id,
+                    ml = ml,
+                    start = start,
+                    control = control,
+                    end = end,
+                ),
+            )
+        }
         showUndo(context.getString(R.string.added_vol, fmtVol(ml, s.unit)), onUndo)
     }
 
@@ -191,7 +302,9 @@ fun HomeScreen(
     val hasWeather = s.useWeather && temp != null
     Scaffold(contentWindowInsets = WindowInsets.statusBars) { padding ->
         // tek sayfa: gösterge, kalan boşluğa göre büyür/küçülür; çok küçük ekranda içerik kayar
-        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+        BoxWithConstraints(
+            Modifier.padding(padding).fillMaxSize().onGloballyPositioned { rootBounds = it.boundsInRoot() },
+        ) {
             val reserved = if (hasWeather) 398.dp else 380.dp
             val orb = (maxHeight - reserved).coerceIn(148.dp, 360.dp).coerceAtMost(maxWidth - 24.dp)
             Column(
@@ -238,7 +351,6 @@ fun HomeScreen(
                 }
 
                 // hedef (i: nasıl hesaplandı), altında bugünün sıcaklığı, altında tempo
-                val rawFraction = (today.drankMl.toFloat() / today.goalMl.coerceAtLeast(1)).coerceAtLeast(0f)
                 val infoDesc = stringResource(R.string.info_desc)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
@@ -274,33 +386,65 @@ fun HomeScreen(
 
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     WaterOrb(
-                        rawFraction,
-                        stringResource(R.string.home_progress, fmtMl(today.drankMl), fmtMl(today.goalMl)),
-                        Modifier.size(orb),
+                        fraction = visualFraction,
+                        description = stringResource(R.string.home_progress, fmtMl(today.drankMl), fmtMl(today.goalMl)),
+                        modifier = Modifier.size(orb).onGloballyPositioned { orbBounds = it.boundsInRoot() },
                         motion = s.motionWater,
                         waveAnimation = s.waterWaveAnimation,
                         showOverflow = s.showOverflowEffect,
-                    )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            Modifier.clip(RoundedCornerShape(999.dp)).background(Ab.card).padding(horizontal = 12.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Canvas(Modifier.size(width = 10.dp, height = 13.dp)) { drawPath(dropPath(size.width, size.height), AbColors.Teal) }
-                            Text("${(rawFraction * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    ) { overWater ->
+                        val primaryColor = if (overWater) Color.White else if (Ab.isDark) Color(0xFFF0F9FF) else AbColors.Navy
+                        val secondaryColor = if (overWater) Color.White.copy(alpha = 0.92f) else Ab.muted
+                        val dropTint = if (overWater) Color.White else if (Ab.isDark) AbColors.Aqua1 else AbColors.DeepTeal
+                        val statusColor = when {
+                            overWater -> Color.White.copy(alpha = 0.94f)
+                            shownRemaining < 0 -> if (Ab.isDark) AbColors.Aqua1 else MaterialTheme.colorScheme.primary
+                            else -> Ab.muted
                         }
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(fmtVolNum(today.drankMl, s.unit), fontSize = (orb.value * 0.15f).coerceIn(26f, 40f).sp, fontWeight = FontWeight.ExtraBold, color = Ab.strong)
-                            Text(" ${unitLabel(s.unit)}", color = Ab.muted, modifier = Modifier.padding(bottom = 5.dp))
+                        val waterShadow = if (overWater) {
+                            Shadow(color = AbColors.Navy.copy(alpha = 0.30f), offset = Offset(0f, 1.5f), blurRadius = 4f)
+                        } else {
+                            null
                         }
-                        Text(
-                            if (remaining < 0) stringResource(R.string.over_label_vol, fmtVol(-remaining, s.unit))
-                            else stringResource(R.string.left_label_vol, fmtVol(remaining, s.unit)),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (remaining < 0) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (remaining < 0) (if (Ab.isDark) AbColors.Aqua1 else MaterialTheme.colorScheme.primary) else Ab.muted,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Canvas(Modifier.size(width = 10.dp, height = 13.dp)) {
+                                    drawPath(dropPath(size.width, size.height), dropTint)
+                                }
+                                Text(
+                                    "${(shownFraction * 100f).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelLarge.copy(shadow = waterShadow),
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryColor,
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    fmtVolNum(shownDrankMl, s.unit),
+                                    fontSize = (orb.value * 0.15f).coerceIn(26f, 40f).sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = primaryColor,
+                                    style = TextStyle(shadow = waterShadow),
+                                )
+                                Text(
+                                    " ${unitLabel(s.unit)}",
+                                    color = secondaryColor,
+                                    style = TextStyle(shadow = waterShadow),
+                                    modifier = Modifier.padding(bottom = 5.dp),
+                                )
+                            }
+                            Text(
+                                if (shownRemaining < 0) stringResource(R.string.over_label_vol, fmtVol(-shownRemaining, s.unit))
+                                else stringResource(R.string.left_label_vol, fmtVol(shownRemaining, s.unit)),
+                                style = MaterialTheme.typography.bodySmall.copy(shadow = waterShadow),
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = if (shownRemaining < 0 || overWater) FontWeight.SemiBold else FontWeight.Normal,
+                                color = statusColor,
+                            )
+                        }
                     }
                 }
 
@@ -314,6 +458,7 @@ fun HomeScreen(
                 Box(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.fillMaxWidth().height(54.dp)
+                            .onGloballyPositioned { addButtonBounds = it.boundsInRoot() }
                             .shadow(10.dp, pill, ambientColor = AbColors.Aqua1, spotColor = AbColors.Aqua1)
                             .alpha(if (canAdd(today.drankMl, s.cupMl, today.capMl)) 1f else 0.45f)
                             .clip(pill).background(Brush.horizontalGradient(listOf(AbColors.Aqua1, AbColors.Aqua2))),
@@ -356,6 +501,53 @@ fun HomeScreen(
                     HintHost(hintVisible, stringResource(R.string.hint_long_press), Modifier.align(Alignment.TopCenter).offset(y = (-54).dp))
                 }
 
+            }
+            // Su ekleme uçan damla katmanı: yalnızca su eklendiğinde parabolik yayla WaterOrb yüzeyine uçar
+            if (flyingDroplets.isNotEmpty()) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val dropW = 16.dp.toPx()
+                    val dropH = 21.dp.toPx()
+                    val shape = dropPath(dropW, dropH)
+                    for (drop in flyingDroplets) {
+                        val eased = easeInOutDroplet(drop.progress)
+                        val pos = quadraticBezierPoint(drop.start, drop.control, drop.end, eased)
+                        val tan = quadraticBezierTangent(drop.start, drop.control, drop.end, eased)
+                        for (step in 1..2) {
+                            val trailT = (eased - step * 0.06f).coerceAtLeast(0f)
+                            val trailPos = quadraticBezierPoint(drop.start, drop.control, drop.end, trailT)
+                            val trailAlpha = (0.34f - step * 0.11f) * (1f - drop.progress * 0.35f)
+                            val trailR = (4.2f - step * 1.1f).dp.toPx()
+                            drawCircle(
+                                color = AbColors.Aqua1.copy(alpha = trailAlpha.coerceAtLeast(0f)),
+                                radius = trailR,
+                                center = Offset(trailPos.x, trailPos.y),
+                            )
+                        }
+                        val angleDeg = (atan2(tan.y.toDouble(), tan.x.toDouble()) * 180.0 / PI).toFloat() + 90f
+                        val alpha = 1f - ((drop.progress - 0.88f) / 0.12f).coerceIn(0f, 1f) * 0.35f
+                        rotate(degrees = angleDeg, pivot = Offset(pos.x, pos.y)) {
+                            translate(left = pos.x - dropW / 2f, top = pos.y - dropH / 2f) {
+                                drawPath(
+                                    path = shape,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            AbColors.Aqua2.copy(alpha = alpha),
+                                            AbColors.Aqua1.copy(alpha = alpha),
+                                            AbColors.Teal.copy(alpha = alpha),
+                                        ),
+                                        startY = 0f,
+                                        endY = dropH,
+                                    ),
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.78f * alpha),
+                                    radius = dropW * 0.14f,
+                                    center = Offset(dropW * 0.38f, dropH * 0.56f),
+                                )
+                            }
+                        }
+                    }
+                }
             }
             // düğmeleri kapatmayan, 1.8 sn'de kaybolan ince üst geri-al hapı
             val currentUndo = undoBanner
@@ -489,15 +681,6 @@ private fun CustomDialog(onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
         confirmButton = { TextButton(onClick = { ml?.let(onAdd) }, enabled = ml != null) { Text(stringResource(R.string.ok_add)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
-}
-
-private fun dropPath(w: Float, h: Float) = Path().apply {
-    moveTo(w * .5f, h * .02f)
-    cubicTo(w * .62f, h * .28f, w * .94f, h * .5f, w * .94f, h * .68f)
-    cubicTo(w * .94f, h * .88f, w * .74f, h * .98f, w * .5f, h * .98f)
-    cubicTo(w * .26f, h * .98f, w * .06f, h * .88f, w * .06f, h * .68f)
-    cubicTo(w * .06f, h * .5f, w * .38f, h * .28f, w * .5f, h * .02f)
-    close()
 }
 
 /** İpucunu belirip kaybolan animasyonla gösterir (üst düzey çağrı: dış Column kapsamıyla karışmasın). */

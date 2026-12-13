@@ -1,0 +1,1 @@
+Added parabolic flying water droplet on water intake, undo/delete detaching droplet, wave-masked dual-color WaterOrb text, 100% goal radial glow, and smooth animated counter transitions.

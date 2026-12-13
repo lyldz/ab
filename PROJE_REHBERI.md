@@ -1,6 +1,6 @@
 # ab — Proje Rehberi & Mimari Dokümantasyonu
 
-> **Son Güncelleme:** 2026-12-12 • **Aktif Sürüm:** `v0.5.1` (`versionCode = 501`) · **Ana Dal:** `main` (`9f0aec0`) · **Lisans:** `GPL-3.0-or-later`
+> **Son Güncelleme:** 2026-12-13 • **Aktif Sürüm:** `v0.5.2` (`versionCode = 502`) · **Ana Dal:** `main` · **Lisans:** `GPL-3.0-or-later`
 
 ---
 
@@ -22,7 +22,7 @@
    - `Reminders.kt`: Tek hatırlatma alarmı (`reqCode 0`) + sabah hava durumu alarmı (`reqCode 1`). İsteğe bağlı `SCHEDULE_EXACT_ALARM` izni varsa ve `preferExactAlarm` açıksa `setExactAndAllowWhileIdle`, aksi hâlde `setAndAllowWhileIdle` kullanır (`+5 sn` alt sınırı). Xiaomi/MIUI uyumu için hatırlatma anında sessiz durum bildirimini kapatıp yeni sesli uyarı açar.
    - `WeatherApi.kt` + `Loc.kt`: Günde bir kez Open-Meteo üzerinden maksimum sıcaklık çeker (yaklaşık `~11 km` yuvarlanmış konum veya manuel şehir arama).
    - `AbWidget.kt` (Jetpack Glance), `AbTileService.kt` (Hızlı Ayarlar Karesi) ve `Updater.kt` (GitHub Releases manuel kontrol, sıkı repo URL denetimi, `.sha256` ve APK imza doğrulaması sonrası `FileProvider` kurulumu).
-5. **Arayüz & Tema:** Derin Gece Laciverti & Elektrik Turkuazı (Palette 2, OLED siyah koyu + açık + sistem teması), gömülü Plus Jakarta Sans yazı tipi, 4 sekmeli alt menü (`HomeScreen`, `StatsScreen`, `HistoryScreen`, `SettingsScreen`), `ProfileScreen`, 5 adımlı `OnboardingScreen`, çift katmanlı dalgalı `WaterOrb`, uygulama içi TR/EN dil seçimi (`AppLocale.kt`) ve `ml` / `fl oz` birim desteği. Ana ekrandaki aylık takvim kalıcı günlük kayıtlardan toplamları, hedefe ulaşma rozetlerini, seçili günün kayıtlarını ve aylık özeti gösterir; hedef durumu günlük hedef anlık görüntülerine dayanır, günlük ortalama kayıtsız günleri sıfır sayarak geçen takvim günlerine bölünür.
+5. **Arayüz & Tema:** Derin Gece Laciverti & Elektrik Turkuazı (Palette 2, OLED siyah koyu + açık + sistem teması), gömülü Plus Jakarta Sans yazı tipi, 4 sekmeli alt menü (`HomeScreen`, `StatsScreen`, `HistoryScreen`, `SettingsScreen`), `ProfileScreen`, 5 adımlı `OnboardingScreen`, çift katmanlı dalgalı `WaterOrb` (su eklemede parabolik uçan damla ve çarpma çalkantısı, geri alma/silmede kenardan kopup soluklaşan damlacık, su dalgasıyla maskelenen çift renkli orta metin, %100 hedef dış parlaması ve akıcı sayaç geçişi), uygulama içi TR/EN dil seçimi (`AppLocale.kt`) ve `ml` / `fl oz` birim desteği. Ana ekrandaki aylık takvim kalıcı günlük kayıtlardan toplamları, hedefe ulaşma rozetlerini, seçili günün kayıtlarını ve aylık özeti gösterir; hedef durumu günlük hedef anlık görüntülerine dayanır, günlük ortalama kayıtsız günleri sıfır sayarak geçen takvim günlerine bölünür.
 
 ---
 
