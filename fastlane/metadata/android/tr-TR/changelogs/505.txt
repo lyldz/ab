@@ -1,0 +1,1 @@
+Birbirinden açıkça ayrılan 3 damla efekti stili (520 ms uçuş, hacim ölçeklemeli): Küre (büyük yarı saydam cam küre + eş merkezli dalga halkası), Kuyruk (Bezier eğrisini izleyen uzun su şeridi + yönlü sıçrama) ve Serpinti (5-7 geniş yelpazeli damlacık + 7-8 boncuklu taç sıçraması); ayrıca Ayarlar'da dokununca tekrar oynayan canlı önizleme kutusu eklendi.

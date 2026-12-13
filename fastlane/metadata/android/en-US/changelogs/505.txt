@@ -1,0 +1,1 @@
+Unmistakably distinct flying droplet styles (520 ms flight with volume scaling): Bubble (large translucent glass sphere with concentric impact ripples), Tail (curved Bezier-following tapered ribbon with directional splash), and Splash (5-7 wide-spread staggered droplets with a 7-8 bead crown splash), plus a tap-to-replay live preview in Settings.
