@@ -1,6 +1,13 @@
 # ab — Proje Rehberi & Mimari Dokümantasyonu
 
-> **Son Güncelleme:** 2026-12-13 • **Aktif Sürüm:** `v0.5.5` (`versionCode = 505`) · **Ana Dal:** `main` · **Lisans:** `GPL-3.0-or-later`
+> **Son Güncelleme:** 2026-12-15 • **Aktif Sürüm:** `v0.5.5` (`versionCode = 505`) · **Ana Dal:** `main` · **Lisans:** `GPL-3.0-or-later`
+
+## GitHub Durumu (2026-12-15 doğrulandı)
+
+- `main`: [`27a48b4`](https://github.com/lyldz/ab/commit/27a48b47e3dc6f56ba73d2a2af57df3cf0aea7ae); uygulama sürümü `0.5.5` (`versionCode 505`).
+- Son yayımlanan sürüm: [`v0.5.5`](https://github.com/lyldz/ab/releases/tag/v0.5.5), 2026-12-13.
+- Son `main` CI: [run #249](https://github.com/lyldz/ab/actions/runs/49157959710), başarılı; release workflow da [başarıyla tamamlandı](https://github.com/lyldz/ab/actions/runs/49157984598).
+- Açık PR'ler: [#59 Robolectric](https://github.com/lyldz/ab/pull/59), [#60 AGP](https://github.com/lyldz/ab/pull/60) ve [#62 Compose BOM](https://github.com/lyldz/ab/pull/62) CI başarısız; [#61 Gradle Wrapper](https://github.com/lyldz/ab/pull/61) CI başarılı ve birleştirilebilir durumda. [#39 KSP](https://github.com/lyldz/ab/pull/39) artık birleştirilmiş; açık PR değildir.
 
 ---
 
@@ -71,7 +78,7 @@
 ---
 
 ## 4. İleride Eklenecek Özellikler (Roadmap)
-1. **v0.4.0 · Pınar:** Su temalı yeni özellik dalgası (içecek türleri ve hidrasyon katsayıları, Ramazan/oruç modu veya antrenman günü hızlı hedef artırımı).
+1. **v0.4.0 · Pınar (tamamlandı):** İsteğe bağlı içecek türleri (`v0.4.0` yayını, PR #83). Hidrasyon katsayısı uygulanmaz; yeni özellik fikirleri için kararlar `docs/DECISIONS.md`'ye kaydedilmelidir.
 2. **Akıllı Geri Çekilme:** Göz ardı edilen bildirimlerde otomatik sıklık azaltma.
 3. **Ekosistem:** Health Connect ve Wear OS entegrasyonu (sıfır izleme ilkesinden ödün vermeden).
 
