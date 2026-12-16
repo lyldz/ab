@@ -194,29 +194,39 @@ private fun LeftHistoryCharts(
         }
         Box(Modifier.weight(1f).fillMaxSize()) {
             if (leftTab == 0) {
-                HistoryScreen(
-                    stats = vm.history.collectAsStateWithLifecycle().value,
-                    calendarStats = vm.historyMonthStats.collectAsStateWithLifecycle().value,
-                    calendarMonth = vm.historyMonth.collectAsStateWithLifecycle().value,
-                    onCalendarMonthChange = vm::setHistoryMonth,
-                    onBack = onBack,
-                    defaultCupMl = vm.today.collectAsStateWithLifecycle().value?.settings?.cupMl ?: 200,
-                    unit = unit,
-                    onAddForDay = vm::addForDay,
-                )
+                HistoryPage(vm, unit, onBack)
             } else {
-                val stats by vm.stats.collectAsStateWithLifecycle()
-                val days by vm.periodDays.collectAsStateWithLifecycle()
-                StatsScreen(
-                    stats = stats,
-                    days = days,
-                    onDays = vm::setPeriod,
-                    onBack = onBack,
-                    unit = unit,
-                )
+                StatsPage(vm, unit, onBack)
             }
         }
     }
+}
+
+@Composable
+private fun HistoryPage(vm: MainViewModel, unit: Int, onBack: () -> Unit) {
+    HistoryScreen(
+        stats = vm.history.collectAsStateWithLifecycle().value,
+        calendarStats = vm.historyMonthStats.collectAsStateWithLifecycle().value,
+        calendarMonth = vm.historyMonth.collectAsStateWithLifecycle().value,
+        onCalendarMonthChange = vm::setHistoryMonth,
+        onBack = onBack,
+        defaultCupMl = vm.today.collectAsStateWithLifecycle().value?.settings?.cupMl ?: 200,
+        unit = unit,
+        onAddForDay = vm::addForDay,
+    )
+}
+
+@Composable
+private fun StatsPage(vm: MainViewModel, unit: Int, onBack: () -> Unit) {
+    val stats by vm.stats.collectAsStateWithLifecycle()
+    val days by vm.periodDays.collectAsStateWithLifecycle()
+    StatsScreen(
+        stats = stats,
+        days = days,
+        onDays = vm::setPeriod,
+        onBack = onBack,
+        unit = unit,
+    )
 }
 
 @Composable
@@ -278,10 +288,10 @@ private fun AbContent(
                 nowMin = currentMin()
             }
         }
-        var tab by rememberSaveable { mutableIntStateOf(1) } // 0 geçmiş/grafikler, 1 bugün, 2 ayarlar
+        var tab by rememberSaveable { mutableIntStateOf(2) } // 0 geçmiş, 1 grafikler, 2 bugün, 3 ayarlar
         var leftTab by rememberSaveable { mutableIntStateOf(0) } // 0 geçmiş, 1 grafikler
         var showProfile by rememberSaveable { mutableStateOf(false) }
-        val pagerState = rememberPagerState(initialPage = tab, pageCount = { 3 })
+        val pagerState = rememberPagerState(initialPage = tab, pageCount = { 4 })
         val reducedMotion = reducedMotionEnabled()
         LaunchedEffect(openCustom) {
             if (openCustom) {
@@ -322,13 +332,13 @@ private fun AbContent(
                                 Box(Modifier.weight(2f).fillMaxSize()) {
                                     TodayContent(
                                         t, vm, nowMin, openCustom, onCustomConsumed,
-                                        onOpenSettings = { tab = 2 },
+                                        onOpenSettings = { tab = 3 },
                                         onOpenProfile = { showProfile = true },
                                     )
                                 }
                                 VerticalDivider(color = com.lyldz.ab.ui.theme.Ab.line)
                                 Box(Modifier.weight(1f).fillMaxSize()) {
-                                    SettingsContent(t, vm, onBack = { tab = 1 }) { showProfile = true }
+                                    SettingsContent(t, vm, onBack = { tab = 2 }) { showProfile = true }
                                 }
                             }
                         } else {
@@ -338,13 +348,14 @@ private fun AbContent(
                                 userScrollEnabled = false,
                             ) { page ->
                                 when (page) {
-                                    0 -> LeftHistoryCharts(vm, leftTab, onLeftTab = { leftTab = it }, unit) { tab = 1 }
-                                    1 -> TodayContent(
+                                    0 -> HistoryPage(vm, unit) { tab = 2 }
+                                    1 -> StatsPage(vm, unit) { tab = 2 }
+                                    2 -> TodayContent(
                                         t, vm, nowMin, openCustom, onCustomConsumed,
-                                        onOpenSettings = { tab = 2 },
+                                        onOpenSettings = { tab = 3 },
                                         onOpenProfile = { showProfile = true },
                                     )
-                                    else -> SettingsContent(t, vm, onBack = { tab = 1 }) { showProfile = true }
+                                    else -> SettingsContent(t, vm, onBack = { tab = 2 }) { showProfile = true }
                                 }
                             }
                         }
@@ -354,7 +365,7 @@ private fun AbContent(
             }
             BoxWithConstraints {
                 if (maxWidth < 840.dp) {
-                    BottomBar(tab) {
+                    BottomBar(tab, reducedMotion = reducedMotion) {
                         showProfile = false
                         tab = it
                     }
