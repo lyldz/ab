@@ -2,7 +2,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
@@ -13,7 +12,7 @@ val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
 
 android {
     namespace = "com.lyldz.ab"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.lyldz.ab"
@@ -78,7 +77,7 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-// KSP 2.0.21 serialization 1.6.3 ile gelir; Room 2.8 şema JSON'unu okurken 1.8.1 ister (yoksa AbstractMethodError).
+// Room 2.8 schema JSON processing requires kotlinx.serialization 1.8.1.
 configurations.configureEach {
     resolutionStrategy.force(
         "org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1",
