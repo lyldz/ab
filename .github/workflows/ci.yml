@@ -21,6 +21,15 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
+          name: ab-lint-report
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.txt
+            app/build/reports/lint-results-debug.xml
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
           name: ab-screenshots
           path: app/build/screenshots
           if-no-files-found: ignore
