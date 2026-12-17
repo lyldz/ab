@@ -4,7 +4,6 @@ Bu repodaki tüm issue çözümleri ve Pull Request (PR) değişiklikleri aşağ
 
 ## 1. Proje Özeti ve Mimari (Repoya Özel)
 - **Proje Amacı:** Günün belirlenen saat aralığı ve su hedefine göre hatırlatma planı çıkaran, reklamsız, hesapsız ve gizlilik odaklı Android su takibi uygulaması.
-- **Teknoloji Yığını:** Kotlin 2.3.21 + Jetpack Compose (Material 3) + Room 2.8.5 (KSP) + DataStore Preferences 1.1.1 + Jetpack Glance 1.1.0 + AlarmManager/BroadcastReceiver/TileService + Gradle / AGP 8.13.2 (JUnit 4, Robolectric 4.13).
 - **Mimari Desen:** Tek `app` modüllü katmanlı Android mimarisi; `AbApp` üzerinden manuel bağımlılık kurulumu, ortak Repository (Room + DataStore) ve saf Kotlin alan mantığı.
 - **Kritik Dizinler:**
   - `app/src/main/` — Ana Android kaynak kodları ve kaynak dosyaları (`res/`)
@@ -14,7 +13,7 @@ Bu repodaki tüm issue çözümleri ve Pull Request (PR) değişiklikleri aşağ
   - `.github/workflows/` — GitHub Actions CI ve sürüm yayınlama iş akışları
 
 ## 2. Issue Sözleşmesi ve Kapsam Kuralları
-Bu repodaki issue'lar standart bir teknik reçete formatıyla açılır. Kodlamaya başlamadan önce issue'nun tamamını oku ve şu kurallara uy:
+Kodlamaya başlamadan önce issue'nun tamamını oku ve şu kurallara uy:
 1. **Planı Takip Et:** Issue içindeki **"Uygulama Planı"** adımlarını belirtilen dosya yolları üzerinde sırayla uygula.
 2. **Sınırları İhlal Etme:** **"Dokunulmaması Gereken Alanlar"** bölümünde listelenen dosya, modül ve davranışlara kesinlikle dokunma.
 3. **Gereksiz Refactor Yasağı:** İlgili issue kapsamı dışındaki dosyalarda kod temizliği, yeniden adlandırma, import sıralama veya formatlama değişikliği yapma; `git diff` yalnızca istenen değişikliği içermelidir.
@@ -22,7 +21,7 @@ Bu repodaki issue'lar standart bir teknik reçete formatıyla açılır. Kodlama
 
 ## 3. Kod Stili ve Dil Kuralları
 - **Kod Dili:** Değişken, fonksiyon, sınıf, dosya adları ve teknik kod içi yorumlar **İngilizce** yazılır.
-- **Kullanıcı Arayüzü (UI) Dili:** Uygulama içi metinler, hata mesajları ve kullanıcıya görünen etiketler **Türkçe** yazılır (aksi issue'da belirtilmedikçe). Mevcut metin kaynakları (`strings.xml`, `i18n` vb.) varsa sabit metin (hardcoded string) yazmak yerine bunları kullan.
+- **Kullanıcı Arayüzü (UI) Dili:** Uygulama içi metinler, hata mesajları ve etiketler `app/src/main/res/values/strings.xml` içinde İngilizce, `app/src/main/res/values-tr/strings.xml` içinde Türkçe yazılır (aksi issue'da belirtilmedikçe). Mevcut metin kaynakları (`strings.xml`, `i18n` vb.) varsa sabit metin (hardcoded string) yazmak yerine bunları kullan.
 - **Mevcut Desene Uyum:** Yeni bir mimari yaklaşım getirmek yerine dosyanın ve projenin mevcut adlandırma, durum yönetimi (state management) ve stil alışkanlıklarını koru.
 - **Hata ve Uç Durum Yönetimi:** Boş veri, `null`, ağ kopması ve geçersiz kullanıcı girdisi gibi uç durumları sessizce yutma; güvenli varsayılanlarla veya anlamlı hata yakalama ile yönet.
 - **Ölü Kod Bırakma:** Kullanılmayan import, yorum satırına alınmış eski kod bloğu veya geçici debug logları bırakma.

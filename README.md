@@ -90,7 +90,6 @@ Konum izni isteğe bağlıdır; şehri elle de seçebilirsin. Yedek dosyasında 
 | Veri | Room 2.8.5 (KSP), DataStore Preferences 1.1.1 |
 | Widget | Jetpack Glance 1.1.0 |
 | Arka plan | `AlarmManager`, `BroadcastReceiver`, `TileService` |
-| Test | JUnit 4, Robolectric 4.13, Compose UI test |
 | Derleme ve CI | Gradle 8.14.3, Android Gradle Plugin 8.7.3, GitHub Actions |
 
 Tek `app` modülü vardır. Bağımlılıklar `AbApp` üzerinden elle kurulur; su ekleme yolları aynı depo katmanında birleşir.
@@ -195,7 +194,7 @@ Uygulamanın `.env` dosyasına veya API anahtarına ihtiyacı yoktur. Aşağıda
 ## Kullanım ve yapılandırma
 
 1. İlk açılışta kurulum adımlarını izle: kilo ve hareket seviyesi, kalkış/yatış saati ve bardak, izinler, özet.
-2. Alt menüdeki sekmeler: **Bugün**, **Grafikler**, **Geçmiş**, **Ayarlar**. Profil ve hedef ekranı ana ekranın sağ üstündedir.
+2. Dar ekranda alt menüden **Geçmiş**, **Bugün** ve **Ayarlar**'a git; **Grafikler**'i Geçmiş içindeki seçimden aç. Geniş ekranda bu alanlar yan yana gösterilir; profil ana ekranın sağ üstündedir.
 3. İstersen ana ekrana ab widget'ını, Hızlı Ayarlar paneline "Su ekle" kutucuğunu ekle.
 
 Ayarlar beş grupta toplanır: hedef ve gün düzeni, bildirimler, bardak ve kısayollar, görünüm ve su efektleri, veri ve uygulama. Değişiklikler otomatik kaydedilir; "Varsayılanlara sıfırla" su geçmişini silmez.
@@ -228,8 +227,8 @@ Katsayı (25 ml/kg) ve alt sınır (1500 ml) gelişmiş ayarlardan değiştirile
 
 - [ ] Gerçek cihazlarda alarm zamanlaması ve veritabanı geçişi doğrulaması
 - [ ] Erişilebilirlik denetimi (TalkBack, büyük yazı tipi)
-- [ ] Room şema dışa aktarımı, migrasyon testleri, CI'a `ktlint`/`detekt`
-- [ ] Yeni `targetSdk` ve AGP 9 geçişi, Play Store / F-Droid hazırlığı
+- [ ] CI'a `ktlint`/`detekt`
+- [ ] Yeni `targetSdk`, Play Store / F-Droid hazırlığı
 - [ ] 0.4 "Pınar" serisi: içecek türleri, Ramazan/oruç modu veya antrenman günü hedefi
 - [ ] Yok sayılan hatırlatmalarda sıklığı azaltma
 - [ ] Health Connect ve Wear OS

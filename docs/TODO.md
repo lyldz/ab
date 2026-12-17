@@ -25,18 +25,17 @@ Son güncelleme: 2026-11-12. Durum: uygulama telefonda yalnızca kısmen denendi
 - [ ] Geçmiş güne kayıt ekleme (U-04)
 - [ ] Dil (tr/en elle seçim) ve tema ayarı; Material You (B-08)
 - [ ] "Hatırlatmalar gelmiyor mu?" pil rehberi: marka tespiti, dontkillmyapp (T-06)
-- [ ] "Tam zamanında" alarm seçeneği, SCHEDULE_EXACT_ALARM (T-03)
 - [ ] Yeniden başlatma alarmlarının yalnızca hatırlatma açıkken etkinleştirilmesi (T-04)
 - [ ] ktlint + detekt, CI'da zorunlu (T-10)
 - [ ] Erişilebilirlik gözden geçirme (U-11), 48 dp dokunma alanı denetimi
-- [ ] Compose UI testlerinin genişletilmesi (şimdi tek duman testi), Room DAO ve migration testleri
+- [ ] Compose UI testlerinin genişletilmesi, Room DAO ve migration testleri
 
 ## 4. İstenmedi / sonraya (Faz 2-3)
 Hızlı Ayarlar kutucuğu, içecek türleri (çay, kahve katsayıları), Ramazan/oruç modu, antrenman günü düğmesi, seri ve sessiz rozetler, Health Connect, Wear OS, alışkanlık öğrenme.
 
 ## 5. Yayın
 - [ ] Release imzası: GitHub secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD; /root/anahtarlar'dan hangi anahtar (kullanıcı kararı, anahtara dokunulmadı)
-- [ ] targetSdk 36 + AGP 9 + Gradle 9: ayrı SDK kurulumu (~1 GB), kapatılan büyük Dependabot PR'ları bunu bekliyor
+- [ ] targetSdk 36: ayrı SDK kurulumu (~1 GB), kapatılan büyük Dependabot PR'ları bunu bekliyor
 - [ ] Play (veri güvenliği beyanı, konum/internet açıklaması) veya F-Droid/IzzyOnDroid
 - [ ] Ekran görüntüleri ve fastlane görselleri, README ekran görüntüleri
 - [ ] CHANGELOG sürüm bölümleri ve v0.1.x etiketi (yayın kararı kullanıcıda)

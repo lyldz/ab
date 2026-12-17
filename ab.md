@@ -44,7 +44,7 @@ Son güncelleme: 2026-11-12 · Sürüm 0.3.3 · Testi (versionCode 303; 0.3.2 ya
 ### Hatırlatma ve tempo
 - Rutin penceresi = **kalkış → yatıştan 2 saat önce** (varsayılan 06:30–20:00 su içme, yatış 22:00; her gün aynı). Kullanıcı kalkış ve yatış girer, 2 saat otomatik düşülür (`STOP_BEFORE_BED_MIN`), altında not gösterilir. Pencere dışında **hatırlatma** yok. Durum bildirimi ise uygulama açılınca ve kurulum bitince sessizce gösterilir (pencere dışında başlığı "Bugünkü su"); hatırlatmalar yalnızca hesaplanan dakikada sesle gelir.
 - **Aralık günün başında sabit:** `baseIntervalMin` = pencere × bardak ÷ **plan hedefi** (kilo + hareket, elle hedef varsa o; **hava eki yok**), tam dakika. Yalnızca kilo, hareket, rutin saatleri, bardak boyutu ya da elle hedef değişince değişir (varsayılan 200 ml bardak, 06:00–18:00, 2.850 ml → 51 dk). Hava sıcaklığı sıklığı değil miktarı artırır.
-- **Miktar kalan toplama göre:** `nextPlan` = kalan ml ÷ pencereye sığan kalan hatırlatma sayısı, 50 ml'ye yuvarlanır, 100–500 ml arası, kalandan fazla olmaz ("1.900 ml kaldı → 250 ml iç"). Geride kalan kişi aynı aralıkla ama daha büyük miktar görür; tempo kartı geri kalmayı gösterir.
+- **Miktar kalan toplama göre:** `nextPlan` = kalan ml ÷ pencereye sığan kalan hatırlatma sayısı, 50 ml'ye yuvarlanır, ayarlardaki alt/üst sınırlara (varsayılan 100–500 ml) ve kalan suya göre sınırlanır, kalandan fazla olmaz ("1.900 ml kaldı → 250 ml iç"). Geride kalan kişi aynı aralıkla ama daha büyük miktar görür; tempo kartı geri kalmayı gösterir.
 - Plan çıpası = son içiş **veya** son gösterilen hatırlatma (hangisi geçse); yani görmezden gelinen hatırlatmadan sonra bir sonraki aralık yine gelir. Hedef dolunca veya sıradaki hatırlatma pencereyi aşıyorsa o gün bildirim yok.
 - **Tempo** = rutin penceresinde düz çizgi: pencere başında 0, sonunda hedefin tamamı. "X ml geridesin / ilerdesin / tam tempodasın" (eşik ±50 ml, 10 ml'ye yuvarlanır). Ana ekran kartı ve bildirim başlığı aynı kuralı kullanır.
 
@@ -63,7 +63,7 @@ Son güncelleme: 2026-11-12 · Sürüm 0.3.3 · Testi (versionCode 303; 0.3.2 ya
 | `REQUEST_INSTALL_PACKAGES` | Uygulama içi güncelleyici APK kurulumu | Güncelle'ye basınca sistemin "bu kaynaktan yükleme" ekranı açılır |
 | `RECEIVE_BOOT_COMPLETED` | Yeniden başlatma sonrası alarmları kurmak | Sormaz (normal izin) |
 
-Kütüphanelerden birleşen normal izinler: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`. İstenmeyenler: pil muafiyeti (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), `SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM`.
+Kütüphanelerden birleşen normal izinler: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`. İstenmeyenler: pil muafiyeti (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), `USE_EXACT_ALARM`.
 
 ---
 
@@ -79,7 +79,6 @@ Tasarım kaynağı: kullanıcının `/root/ab-water-reminder/` klasörü (CLAUDE
 - **Ayarlar (gruplu kartlar):** Profil (isim, kilo, hareket) · Günlük hedef (hesaplanan hedef, hareket/hava eki anahtarları, elle hedef, 5 L uyarısı) · Gün düzeni (kalkış, yatış + not, bardak boyutu) · Hava ve konum (şehir ara, konumumu kullan, kaldır, bugünün sıcaklığı, Open-Meteo atfı) · Görünüm (tema Sistem/Açık/Koyu) · İzinler ve bildirimler (bildirim ve konum izni durumu + sistem ayarına kısayol, pil rehberi) · Yedek · Güncelleme · Hakkında (sürüm, lisans, kaynak); değişiklikler 0,5 sn sonra kendiliğinden kaydedilir (Kaydet/Vazgeç yok, geçersiz alan kaydedilmez).
 - **Yedek:** Ayarlar > Yedek: "Yedeği dışa aktar" (dosya seçici, `ab-yedek-<tarih>.json`) ve "Yedekten geri yükle" (özet + onay penceresi: kayıt/gün sayısı; kayıtlar eklenir, aynı an+miktar atlanır, ayarlar yedektekilerle değişir, sonra ana ekrana dönülür). Biçim: `ab-backup` sürüm 1 (settings, intakes, goals); bugünün sıcaklığı, son bildirim ve kurulum bayrağı yazılmaz. Dosya kilo, kayıtlar ve yaklaşık konum içerir; hiçbir yere gönderilmez. Giriş ve sunucu yok.
 - **Güncelleme (uygulama içi güncelleyici):** "Güncellemeyi denetle" yalnızca dokununca `api.github.com/repos/lyldz/ab/releases/latest`e tek GET atar (User-Agent `ab-android`, kişisel veri yok); yeni sürüm varsa notlarını (CHANGELOG'daki madde satırları) gösterir, "İndir ve kur" APK'yı önbelleğe indirir ve sistem yükleyicisini açar (FileProvider). Bilinmeyen kaynak izni yoksa ilgili ayar ekranı açılır. Yeni APK **aynı anahtarla** imzalıysa üstüne kurulur.
-- **Alt gezinme (4 sekme):** Bugün, Grafikler, Geçmiş, Ayarlar (Canvas simgeleri).
 - **Bildirim:** başlık = tempo durumu, gövde "200 ml iç · 1.250 / 2.750 ml" + ilerleme çubuğu; düğmeler: bardak, 500 (bardak 500 ise 1000), satır içi "Özel". Android en fazla 3 düğme gösterir. Kayıttan sonra bildirim kapanmaz, yerinde ve sessizce güncellenir. Uygulama açılınca/kurulumdan sonra (kapatıldıysa) yeniden görünür.
 - **Widget (Glance):** ilerleme çubuğu, "1.250 / 2.750 ml", +bardak/+500/+1000 ve "Özel"; açık/koyu renk çifti.
 - **Su hareketi:** `WaterOrb` ivmeölçerle (izin yok, yalnızca ekran açıkken) suyu eğime göre yatay tutar (çizim eğimin tersine döner, açı yaylı sönümle yumuşar) ve telefon sallanınca dalga genliğini artırır; yatay duruşta eğim 0. Ayarlar > Görünüm > "Su, telefonun eğimine ve hareketine göre oynasın" ile kapatılır (`Settings.motionWater`, varsayılan açık). Yön işareti cihazda doğrulanmadı: ters dönerse `rotate(m.x, c)` işareti çevrilir. Gösterge: su dairesi halkanın %82'si (eskiden %74), en çok 380 dp.
@@ -96,10 +95,10 @@ Tasarım kaynağı: kullanıcının `/root/ab-water-reminder/` klasörü (CLAUDE
 | Yol | Ne yapar |
 |---|---|
 | `AbApp.kt` | Application: `repo`, `reminders`; ortak yol `addWater/undoWater/deleteEntry/restoreEntry/editEntry` → `afterChange()` (alarmı tazele + bildirimi güncelle + widget'ı yenile) |
-| `MainActivity.kt` | `AbRoot`: tema (ayara göre), sistem çubuğu stili, ilk açılışta hava + alarm + durum bildirimi; `AbContent`: onboarding ya da 4 sekme; `EXTRA_CUSTOM` |
+| `MainActivity.kt` | `AbRoot`: tema (ayara göre), sistem çubuğu stili, ilk açılışta hava + alarm + durum bildirimi; `AbContent`: onboarding ya da 3 ana hedefli duyarlı kabuk; `EXTRA_CUSTOM` |
 | `core/Hydration.kt` | Saf mantık: `Activity`, `tempExtraMl`, `baseGoalMl`, `dailyGoalMl`, `nextPlan`, `paceMl`, `roundTo10`, sabitler |
 | `core/Day.kt`, `core/Stats.kt` | Gün sınırları (yaz saati dahil), `withMinuteOfDay`; `buildDayStats`, `summarize` |
-| `data/Db.kt` | Room v3: `intake` (id, atMs, ml, source) ve `day_goal` (day, goalMl); `MIGRATION_1_2` (source sütunu), `MIGRATION_2_3` (day_goal) |
+| `data/Db.kt` | Room v4: `intake` (id, atMs, ml, source, beverage) ve `day_goal` (day, goalMl); `MIGRATION_1_2` (source sütunu), `MIGRATION_2_3` (day_goal) |
 | `data/SettingsStore.kt` | `Settings` + DataStore (weight_kg, activity, cup_ml, window_start_min, window_end_min, use_activity, use_weather, goal_override_ml, city, lat, lon, temp_c, temp_day, onboarded, last_notified_ms, name, theme_mode) |
 | `data/AbRepository.kt` | Uygulama, widget ve bildirimin ortak tek veri kapısı; `today()`, `stats(days)` akışları |
 | `data/WeatherApi.kt`, `data/Loc.kt` | Open-Meteo istemcisi ve ayrıştırıcı; yaklaşık konum |
@@ -113,15 +112,13 @@ Tasarım kaynağı: kullanıcının `/root/ab-water-reminder/` klasörü (CLAUDE
 
 **Veri akışı:** kayıt → `AbApp.addWater` → `repo.addIntake` → `reminders.reschedule` (alarm + sabah alarmı + hedef anlık görüntüsü + widget) → `refreshNotification`. Plan yoksa (hedef doldu/pencere bitti) yarın rutin başına "uyandırma" alarmı kurulur, bildirim göstermez.
 
-**Alarm:** inexact `setAndAllowWhileIdle` (izin gerektirmez; Doze'da dakikalar kayabilir). "Tam zamanında" seçeneği henüz yok.
-
 ---
 
 ## 5. Derleme, test, CI, dağıtım
 
 - **Yığın:** Kotlin 2.0.21, AGP 8.7.3, Gradle 8.11.1, Compose BOM 2024.06.00 (Material 3), lifecycle **2.7.0** (2.8.0 ile BOM 2024.06 uyumsuz, açılışta çöker), Room 2.6.1 + KSP 2.0.21-1.0.28, DataStore 1.1.1, Glance 1.1.0, Plus Jakarta Sans (OFL) yazı tipi. `minSdk 26`, `compileSdk/targetSdk 34`. Hilt yok (elle bağımlılık).
 - **Derleme:** `ANDROID_HOME=<sdk yolu> ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs=-Xmx1g`. Az RAM'li makinede aynı anda tek gradle çalıştır.
-- **Testler:** birim testleri `HydrationTest`, `DayTest`, `StatsTest` (seri dahil), `WeatherApiTest`, `UpdaterTest`; Robolectric `SmokeTest` gerçek `MainActivity`'yi onboarding'den 4 sekmenin tamamına kadar gezer. `*SmokeTest` sınıfları yalnızca CI'da (`CI=true`) ya da `AB_SMOKE=1` ile çalışır (ağırdır). **Ekran görüntüsü testleri** (`ScreenshotSmokeTest` açık, `ScreenshotNightSmokeTest` koyu, ortak `ScreenshotBase`): kurulum ve ana ekranın PNG'lerini `app/build/screenshots`a yazar, CI artifact'ı `ab-screenshots`; telefon olmadan arayüzü görmenin yolu: `gh run download <id> -n ab-screenshots`. Koyu sınıf ayrı SDK (33) kullanır, çünkü aynı Robolectric kum havuzunda DataStore durumu testler arası paylaşılır. Lifecycle 2.8.0 hatasını geri koyunca yakaladığı CI'da doğrulandı.
+- **Testler:** birim testleri `HydrationTest`, `DayTest`, `StatsTest` (seri dahil), `WeatherApiTest`, `UpdaterTest`; `*SmokeTest` sınıfları yalnızca CI'da (`CI=true`) ya da `AB_SMOKE=1` ile çalışır (ağırdır). **Ekran görüntüsü testleri** (`ScreenshotSmokeTest` açık, `ScreenshotNightSmokeTest` koyu, ortak `ScreenshotBase`): kurulum ve ana ekranın PNG'lerini `app/build/screenshots`a yazar, CI artifact'ı `ab-screenshots`; telefon olmadan arayüzü görmenin yolu: `gh run download <id> -n ab-screenshots`. Koyu sınıf ayrı SDK (33) kullanır, çünkü aynı Robolectric kum havuzunda DataStore durumu testler arası paylaşılır. Lifecycle 2.8.0 hatasını geri koyunca yakaladığı CI'da doğrulandı.
 - **CI (`.github/workflows/ci.yml`):** push (main) ve PR'da `testDebugUnitTest lintDebug assembleDebug`, debug APK `ab-debug-apk` artifact'ı. **Release (`release.yml`):** `v*` etiketinde imzalı `app-release.apk`; GitHub secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` tanımlı (yeni `ab-release` anahtarı, `/root/anahtarlar/ab-release.jks` + `ab-release-keystore.properties`, yalnızca sunucuda ve secret'larda; yedeği kullanıcıda olmalı).
 - **Test dağıtımı:** pre-release `test` (etiket `test`, `v*` değil, release workflow'unu tetiklemez), asset `ab-debug.apk`: https://github.com/lyldz/ab/releases/download/test/ab-debug.apk. Yerel derleme debug anahtarıyla imzalıdır; CI'ın ürettiği APK farklı anahtarla imzalanır (üstüne kurulmaz). Yenileme: `gh release upload test <apk> --clobber`.
 - **Sürümleme:** yeni özellik gelene kadar yalnızca son rakam artar (0.3.1, 0.3.2…); yeni özellikte orta rakam ve yeni su temalı seri adı: 0.2 Damla, 0.3 Testi (su kabı), 0.4 Pınar (`core/Version.kt`; GitHub sürüm başlığı "ab 0.3.1 · Testi"). SemVer, `app/build.gradle.kts` içindeki `appVersion`; `versionCode = MAJOR*10000 + MINOR*100 + PATCH`; fastlane sürüm notu `fastlane/metadata/android/<dil>/changelogs/<versionCode>.txt`.
@@ -166,7 +163,7 @@ Eksiklerin tam listesi: `docs/TODO.md`.
 - Derleme ve birim testleri çalışma anı Compose çökmelerini yakalamaz; `SmokeTest` bunun için var.
 - `strings.xml` içinde kesme işareti `\'` olmalı (kaçışsız `'` kaynak derlemesini kırar).
 - Kotlin derleyici arka plan sürecinin "daemon terminated unexpectedly" mesajı düşük RAM'de zararsızdır; asıl sonuç `BUILD SUCCESSFUL/FAILED`.
-- Room şemasını değiştirirken migration yaz (kullanıcı eski kurulumun üstüne kuruyor); `exportSchema=false` olduğundan migration'lar elle doğrulanır.
+- Room şemasını değiştirirken migration yaz (kullanıcı eski kurulumun üstüne kuruyor).
 - Widget ve bildirim aynı kayıt yolunu (`AbApp.addWater`) kullanmalı, yoksa görünümler birbirinden kopar.
 
 - **Arayüzü görmek için CI ekran görüntüsü kullan** (Robolectric NATIVE grafik, `view.draw(Canvas)`; `captureToImage` Robolectric'te zaman aşımına düşer). Telefon geri bildirimiyle birlikte ana doğrulama yolu.
