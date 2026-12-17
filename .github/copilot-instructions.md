@@ -4,7 +4,6 @@ Bu repodaki tüm issue çözümleri ve Pull Request (PR) değişiklikleri aşağ
 
 ## 1. Proje Özeti ve Mimari (Repoya Özel)
 - **Proje Amacı:** Günün belirlenen saat aralığı ve su hedefine göre hatırlatma planı çıkaran, reklamsız, hesapsız ve gizlilik odaklı Android su takibi uygulaması.
-- **Teknoloji Yığını:** Kotlin 2.3.21 + Jetpack Compose (Material 3) + Room 2.8.5 (KSP) + DataStore Preferences 1.1.1 + Jetpack Glance 1.1.0 + AlarmManager/BroadcastReceiver/TileService + Gradle / AGP 8.13.2 (JUnit 4, Robolectric 4.13).
 - **Mimari Desen:** Tek `app` modüllü katmanlı Android mimarisi; `AbApp` üzerinden manuel bağımlılık kurulumu, ortak Repository (Room + DataStore) ve saf Kotlin alan mantığı.
 - **Kritik Dizinler:**
   - `app/src/main/` — Ana Android kaynak kodları ve kaynak dosyaları (`res/`)
