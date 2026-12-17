@@ -12,7 +12,11 @@ val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
 
 android {
     namespace = "com.lyldz.ab"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.lyldz.ab"
