@@ -149,6 +149,7 @@ fun SettingsScreen(
     var lockSnoozeMin by rememberSaveable { mutableIntStateOf(s.lockSnoozeMin) }
     var lockMaxSnoozePerDay by rememberSaveable { mutableIntStateOf(s.lockMaxSnoozePerDay) }
     var lockAutoReleaseMin by rememberSaveable { mutableIntStateOf(s.lockAutoReleaseMin) }
+    var lockWhitelist by rememberSaveable { mutableStateOf<List<String>>(ArrayList(s.lockWhitelist)) }
 
     var timeDialog by remember { mutableStateOf<Int?>(null) } // 0 kalkış, 1 yatış
     var resetDialog by remember { mutableStateOf(false) }
@@ -207,6 +208,7 @@ fun SettingsScreen(
         lockSnoozeMin = s.lockSnoozeMin
         lockMaxSnoozePerDay = s.lockMaxSnoozePerDay
         lockAutoReleaseMin = s.lockAutoReleaseMin
+        lockWhitelist = ArrayList(s.lockWhitelist)
     }
 
     val draft = s.copy(
@@ -253,6 +255,7 @@ fun SettingsScreen(
         lockSnoozeMin = lockSnoozeMin,
         lockMaxSnoozePerDay = lockMaxSnoozePerDay,
         lockAutoReleaseMin = lockAutoReleaseMin,
+        lockWhitelist = lockWhitelist.toSet(),
     )
     val latestDraft by rememberUpdatedState(draft)
     val latestSaved by rememberUpdatedState(s)
@@ -463,6 +466,8 @@ fun SettingsScreen(
                     lockMaxSnoozePerDay = it.maxSnoozePerDay
                     lockAutoReleaseMin = it.autoReleaseMin
                 },
+                whitelist = lockWhitelist.toSet(),
+                onWhitelist = { lockWhitelist = ArrayList(it) },
             )
         }
 

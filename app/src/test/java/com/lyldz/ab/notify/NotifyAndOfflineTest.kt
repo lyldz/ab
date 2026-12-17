@@ -199,10 +199,77 @@ class NotifyAndOfflineTest {
         assertEquals(1, presenter.fires.single().shownToday)
     }
 
+    private class FakeEnv(
+        var screenOn: Boolean = true,
+        var keyguard: Boolean = false,
+        var pkg: String? = null,
+    ) : LockEnvironment {
+        override fun isInCall() = false
+        override fun isScreenOn() = screenOn
+        override fun isKeyguardLocked() = keyguard
+        override fun foregroundPackage(nowMs: Long) = pkg
+        override fun protectedPackages() = com.lyldz.ab.core.PROTECTED_PACKAGES
+    }
+
+    @Test
+    fun overlayLockIsDeferredWithoutSpendingQuotaThenShownWhenClear() = runBlocking {
+        val zone = ZoneId.of("UTC")
+        val noon = LocalDate.of(2031, 3, 4).atStartOfDay(zone).plusHours(12).toInstant().toEpochMilli()
+        repo.saveSettings(
+            Settings(weightKg = 70, onboarded = true, windowStartMin = 420, windowEndMin = 1260, lockMode = LockMode.OVERLAY, lockWhitelist = setOf("com.example.notes")),
+        )
+        val presenter = RecordingPresenter()
+        val env = FakeEnv()
+        val reminders = Reminders(ctx, repo, presenter, env) { noon }
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+        for (setup in listOf<() -> Unit>({ env.screenOn = false }, { env.screenOn = true; env.keyguard = true }, { env.keyguard = false; env.pkg = "com.example.notes" }, { env.pkg = "com.waze" })) {
+            setup()
+            reminders.onLockFire(zone)
+            assertTrue(presenter.fires.isEmpty())
+            assertEquals(noon + LOCK_CALL_RETRY_MS, shadowOf(am).nextScheduledAlarm?.triggerAtTime)
+            assertTrue(repo.nextLockAtMs(noon, zone)!! <= noon)
+        }
+        env.pkg = null // kullanım erişimi yok / başka uygulama: filtre uygulanmaz
+        reminders.onLockFire(zone)
+        assertEquals(1, presenter.fires.size)
+    }
+
+    @Test
+    fun softModeIgnoresScreenAndForegroundChecksButOverlayModeDefersEvenWithoutPermission() = runBlocking {
+        val zone = ZoneId.of("UTC")
+        val noon = LocalDate.of(2031, 3, 6).atStartOfDay(zone).plusHours(12).toInstant().toEpochMilli()
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true, windowStartMin = 420, windowEndMin = 1260, lockMode = LockMode.OVERLAY))
+        val presenter = RecordingPresenter()
+        Reminders(ctx, repo, presenter, FakeEnv(screenOn = false)) { noon }.onLockFire(zone)
+        assertTrue(presenter.fires.isEmpty()) // katman izni olmasa da seçili mod OVERLAY: kota harcanmadan ertelenir
+
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true, windowStartMin = 420, windowEndMin = 1260, lockMode = LockMode.FULLSCREEN))
+        Reminders(ctx, repo, presenter, FakeEnv(screenOn = false)) { noon }.onLockFire(zone)
+        assertEquals(1, presenter.fires.size) // FULLSCREEN: #95 davranışı
+    }
+
+    @Test
+    fun overlayStartFailureFallsBackToFullScreenPresenter() = runBlocking {
+        val zone = ZoneId.of("UTC")
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true, lockMode = LockMode.OVERLAY, cupMl = 250))
+        shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val fire = LockFire(LockMode.OVERLAY, 1, 1, com.lyldz.ab.core.LockPolicy())
+        var started = 0
+        FullScreenLockPresenter(repo, startOverlay = { _, _ -> started++; false }).present(ctx, fire)
+        assertEquals(1, started)
+        assertNotNull(lockNotification()) // katman başlamadı: tam ekran bildirim
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+        FullScreenLockPresenter(repo, startOverlay = { _, _ -> started++; true }).present(ctx, fire)
+        assertEquals(2, started)
+        assertNull(lockNotification()) // katman başladı: bildirim yok
+    }
+
     @Test
     fun lockFireWithModeOffShowsNothing() = runBlocking {
         val zone = ZoneId.of("UTC")
-        val noon = LocalDate.of(2031, 3, 3).atStartOfDay(zone).plusHours(12).toInstant().toEpochMilli()
+        val noon = LocalDate.of(2031, 3, 5).atStartOfDay(zone).plusHours(12).toInstant().toEpochMilli()
         repo.saveSettings(Settings(weightKg = 70, onboarded = true, windowStartMin = 420, windowEndMin = 1260, lockMode = LockMode.OFF))
         val presenter = RecordingPresenter()
         Reminders(ctx, repo, presenter) { noon }.onLockFire(zone)

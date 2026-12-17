@@ -4,13 +4,14 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import com.lyldz.ab.R
 import com.lyldz.ab.core.LOCK_DUE_TOLERANCE_MS
+import com.lyldz.ab.core.LOCK_DEFER_RETRY_MS
 import com.lyldz.ab.core.LockMode
+import com.lyldz.ab.core.lockDeferral
 import com.lyldz.ab.core.Plan
 import com.lyldz.ab.core.nextPlan
 import com.lyldz.ab.core.paceMl
@@ -29,8 +30,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.roundToInt
 
-/** Görüşme sırasında ertelenen kilidin yeniden deneme aralığı. */
-const val LOCK_CALL_RETRY_MS = 5 * 60_000L
+/** Görüşme, kapalı ekran, kilit ekranı ya da bastırılmış uygulama nedeniyle ertelenen kilidin yeniden deneme aralığı. */
+const val LOCK_CALL_RETRY_MS = LOCK_DEFER_RETRY_MS
 
 /**
  * Tek bir alarm tutar: sıradaki hatırlatma ya da (plan yoksa) yarının rutin başı.
@@ -41,6 +42,7 @@ class Reminders(
     private val context: Context,
     private val repo: AbRepository,
     private val lockPresenter: LockPresenter = NoopLockPresenter,
+    private val lockEnv: LockEnvironment = SystemLockEnvironment(context),
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     private val alarm: AlarmManager? = context.getSystemService(AlarmManager::class.java)
@@ -167,10 +169,29 @@ class Reminders(
      */
     suspend fun onLockFire(zone: ZoneId = repo.zoneNow()) {
         val now = nowMs()
-        if (isInCall() && lockDue(now, zone)) {
-            // görüşme sırasında kota/kademe harcanmaz; aynı kilit kısa süre sonra yeniden denenir
-            scheduleAt(now + LOCK_CALL_RETRY_MS, lockPending(), repo.settingsNow().preferExactAlarm)
-            return
+        if (lockDue(now, zone)) {
+            val s = repo.settingsNow()
+            val overlay = s.lockMode == LockMode.OVERLAY
+            if (overlay && LockOverlayService.active) {
+                scheduleAt(now + LOCK_CALL_RETRY_MS, lockPending(), s.preferExactAlarm)
+                return
+            }
+            val deferral = runCatching {
+                lockDeferral(
+                    inCall = lockEnv.isInCall(),
+                    overlay = overlay,
+                    screenOn = lockEnv.isScreenOn(),
+                    keyguardLocked = lockEnv.isKeyguardLocked(),
+                    whitelist = s.lockWhitelist,
+                    foregroundPkg = { lockEnv.foregroundPackage(now) },
+                    protectedApps = lockEnv.protectedPackages(),
+                )
+            }.getOrNull()
+            if (deferral != null) {
+                // kota/kademe harcanmaz; aynı kilit kısa süre sonra yeniden denenir
+                scheduleAt(now + LOCK_CALL_RETRY_MS, lockPending(), s.preferExactAlarm)
+                return
+            }
         }
         try {
             repo.consumeLockFire(now, zone)?.let { lockPresenter.present(context, it) }
@@ -181,11 +202,6 @@ class Reminders(
 
     private suspend fun lockDue(at: Long, zone: ZoneId): Boolean =
         repo.nextLockAtMs(at, zone)?.let { it <= at + LOCK_DUE_TOLERANCE_MS } == true
-
-    private fun isInCall(): Boolean = runCatching {
-        val mode = context.getSystemService(AudioManager::class.java)?.mode
-        mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
-    }.getOrDefault(false)
 
     private suspend fun scheduleAlarm(zone: ZoneId) {
         val now = ZonedDateTime.now(zone)

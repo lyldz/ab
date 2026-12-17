@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lyldz.ab.core.Activity
 import com.lyldz.ab.core.GOAL_WARN_ML
@@ -15,6 +16,7 @@ import com.lyldz.ab.core.LockMode
 import com.lyldz.ab.core.LockPolicy
 import com.lyldz.ab.core.LockState
 import com.lyldz.ab.core.normalized
+import com.lyldz.ab.core.sanitizeWhitelist
 import com.lyldz.ab.core.MAX_CUP_ML
 import com.lyldz.ab.core.MAX_MANUAL_GOAL_ML
 import com.lyldz.ab.core.MAX_WEIGHT_KG
@@ -159,6 +161,8 @@ data class Settings(
     val lockMaxSnoozePerDay: Int = 2,
     /** Kilidin kendiliğinden kalkma süresi (1..15 dk). */
     val lockAutoReleaseMin: Int = 5,
+    /** Sert kilitte ön plandayken kilidin gösterilmediği uygulamalar (paket adı, en çok 50); kullanım erişimi gerekir. */
+    val lockWhitelist: Set<String> = emptySet(),
 ) {
     fun lockPolicy() = LockPolicy(
         lockFirstMin, lockSecondMin, lockRepeatMin, lockMaxPerDay, lockSnoozeMin, lockMaxSnoozePerDay, lockAutoReleaseMin,
@@ -229,6 +233,7 @@ data class Settings(
             lockSnoozeMin = lockSnoozeMin.coerceIn(1, 60),
             lockMaxSnoozePerDay = lockMaxSnoozePerDay.coerceIn(0, 5),
             lockAutoReleaseMin = lockAutoReleaseMin.coerceIn(1, 15),
+            lockWhitelist = sanitizeWhitelist(lockWhitelist),
         )
     }
 }
@@ -290,6 +295,7 @@ class SettingsStore(private val context: Context) {
             p[LOCK_SNOOZE] = s.lockSnoozeMin
             p[LOCK_MAX_SNOOZE] = s.lockMaxSnoozePerDay
             p[LOCK_AUTO_RELEASE] = s.lockAutoReleaseMin
+            p[LOCK_WHITELIST] = sanitizeWhitelist(s.lockWhitelist)
             p.putOrRemove(GOAL, s.goalOverrideMl)
             p.putOrRemove(CITY, s.city)
             p.putOrRemove(LAT, s.lat)
@@ -435,6 +441,7 @@ class SettingsStore(private val context: Context) {
             lockSnoozeMin = this[LOCK_SNOOZE]?.takeIf { it in 1..60 } ?: d.lockSnoozeMin,
             lockMaxSnoozePerDay = this[LOCK_MAX_SNOOZE]?.takeIf { it in 0..5 } ?: d.lockMaxSnoozePerDay,
             lockAutoReleaseMin = this[LOCK_AUTO_RELEASE]?.takeIf { it in 1..15 } ?: d.lockAutoReleaseMin,
+            lockWhitelist = this[LOCK_WHITELIST]?.let(::sanitizeWhitelist) ?: d.lockWhitelist,
         )
     }
 
@@ -496,6 +503,7 @@ class SettingsStore(private val context: Context) {
         val LOCK_SNOOZE = intPreferencesKey("lock_snooze_min")
         val LOCK_MAX_SNOOZE = intPreferencesKey("lock_max_snooze_per_day")
         val LOCK_AUTO_RELEASE = intPreferencesKey("lock_auto_release_min")
+        val LOCK_WHITELIST = stringSetPreferencesKey("lock_whitelist")
 
         // Çalışma durumu: Settings'e ve yedeğe girmez.
         val LOCK_DAY = stringPreferencesKey("lock_day")

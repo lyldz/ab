@@ -31,6 +31,9 @@ const val ADD_OVER_CAP = -2L
 enum class WriteResult { OK, INVALID, OVER_CAP }
 
 /** Uygulama, widget ve bildirim aksiyonlarının ortak tek veri kapısı. */
+/** Ayarlardaki günlük kilit üst sınırının en yüksek değeri (SettingsStore ile aynı aralık). */
+const val MAX_LOCKS_PER_DAY_LIMIT = 12
+
 class AbRepository(
     private val dao: IntakeDao,
     private val store: SettingsStore,
@@ -276,6 +279,21 @@ class AbRepository(
         val i = lockInputs(nowMs, zone) ?: return false
         val policy = i.settings.lockPolicy()
         return store.updateLockState(i.day, i.lastIntakeMs) { applyLockSnooze(it, nowMs, policy) } != null
+    }
+
+    /** "Kilidi bugünlük kapat": yalnızca günlük kilit sayacını üst sınıra çeker; gün değişince kendiliğinden sıfırlanır. */
+    suspend fun disableLockToday(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = zone()): Boolean {
+        val i = lockInputs(nowMs, zone) ?: return false
+        // ayarlarda desteklenen en yüksek kota: gün içinde üst sınır artırılsa da kilit yeniden planlanmaz
+        store.updateLockState(i.day, i.lastIntakeMs) { it.copy(shown = maxOf(it.shown, MAX_LOCKS_PER_DAY_LIMIT), snoozeUntilMs = null) }
+        return true
+    }
+
+    /** Hiç gösterilemeyen (ör. ekran kapalı kalan) kilidin kotasını ve kademesini geri verir; kilit yeniden denenir. */
+    suspend fun refundLockFire(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = zone()): Boolean {
+        val i = lockInputs(nowMs, zone) ?: return false
+        store.updateLockState(i.day, i.lastIntakeMs) { it.copy(shown = (it.shown - 1).coerceAtLeast(0), tier = (it.tier - 1).coerceAtLeast(0), snoozeUntilMs = null) }
+        return true
     }
 
     /** Bugün kullanılan erteleme sayısı; Su Kilidi ekranı hakkın bitip bitmediğini bundan gösterir. */
