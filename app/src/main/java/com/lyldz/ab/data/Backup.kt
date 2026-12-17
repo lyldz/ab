@@ -166,7 +166,7 @@ object Backup {
                 intakes += Intake(
                     atMs = at,
                     ml = ml,
-                    source = o.optInt("src", SOURCE_APP).takeIf { it in 0..3 } ?: SOURCE_APP,
+                    source = o.optInt("src", SOURCE_APP).takeIf { it in SOURCE_APP..SOURCE_LOCK } ?: SOURCE_APP,
                     beverage = o.optInt("beverage", BEVERAGE_WATER).takeIf { it in 0..3 } ?: BEVERAGE_WATER,
                 )
             }

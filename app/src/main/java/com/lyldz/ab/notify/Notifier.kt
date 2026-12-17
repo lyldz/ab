@@ -15,6 +15,8 @@ import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.lyldz.ab.MainActivity
 import com.lyldz.ab.R
+import com.lyldz.ab.data.SOURCE_LOCK
+import com.lyldz.ab.ui.LockActivity
 import com.lyldz.ab.ui.UNIT_ML
 import com.lyldz.ab.ui.fmtVol
 
@@ -25,7 +27,10 @@ const val ACTION_FIRE = "com.lyldz.ab.FIRE"
 const val ACTION_MORNING = "com.lyldz.ab.MORNING"
 const val GOAL_CHANNEL_ID = "goal_updates"
 const val GOAL_NOTIF_ID = 2
+const val LOCK_CHANNEL_ID = "water_lock"
+const val LOCK_NOTIF_ID = 3
 const val EXTRA_ML = "ml"
+const val EXTRA_SOURCE = "source"
 const val EXTRA_NOTIFY = "notify"
 const val KEY_TEXT = "ml_text"
 
@@ -41,6 +46,63 @@ object Notifier {
                 .setName(ctx.getString(R.string.goal_channel_name))
                 .build(),
         )
+        NotificationManagerCompat.from(ctx).createNotificationChannel(
+            NotificationChannelCompat.Builder(LOCK_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_HIGH)
+                .setName(ctx.getString(R.string.lock_channel_name))
+                .build(),
+        )
+    }
+
+    /** Android 14+ tam ekran bildirim izni kullanıcı tarafından kapatılabilir; öncesinde manifest izni yeterlidir. */
+    fun canUseFullScreenIntent(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+        return runCatching { ctx.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true }
+            .getOrDefault(false)
+    }
+
+    /**
+     * Su Kilidi bildirimi. [allowFullScreen] ve tam ekran izni varsa "Su zamanı" ekranını doğrudan açar; yoksa
+     * (izin yok ya da uygulama ön planda) yüksek öncelikli normal bildirim (heads-up) olarak sessizce düşer.
+     */
+    @SuppressLint("MissingPermission") // hasPermission() Android 13+ izni ve bildirim anahtarını kapsar
+    fun showLock(
+        ctx: Context,
+        text: String,
+        cupMl: Int,
+        unit: Int = UNIT_ML,
+        allowFullScreen: Boolean = true,
+        timeoutMs: Long = 0L,
+    ) {
+        if (!hasPermission(ctx)) return
+        val lctx = com.lyldz.ab.ui.AppLocale.wrapContext(ctx)
+        val lockPi = PendingIntent.getActivity(
+            ctx, 5,
+            Intent(ctx, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val drinkPi = PendingIntent.getBroadcast(
+            ctx, 4, addIntent(ctx).putExtra(EXTRA_ML, cupMl).putExtra(EXTRA_SOURCE, SOURCE_LOCK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val builder = NotificationCompat.Builder(ctx, LOCK_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_ab)
+            .setContentTitle(lctx.getString(R.string.lock_title))
+            .setContentText(text)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(lockPi)
+            .setAutoCancel(true)
+            .addAction(
+                NotificationCompat.Action.Builder(0, lctx.getString(R.string.lock_drink, fmtVol(cupMl, unit)), drinkPi).build(),
+            )
+        if (timeoutMs > 0L) builder.setTimeoutAfter(timeoutMs)
+        if (allowFullScreen && canUseFullScreenIntent(ctx)) builder.setFullScreenIntent(lockPi, true)
+        NotificationManagerCompat.from(ctx).notify(LOCK_NOTIF_ID, builder.build())
+    }
+
+    fun cancelLock(ctx: Context) {
+        runCatching { NotificationManagerCompat.from(ctx).cancel(LOCK_NOTIF_ID) }
     }
 
     /** Android 13+ POST_NOTIFICATIONS izni ve sistem bildirim anahtarı birlikte açık mı? */

@@ -67,6 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.lyldz.ab.R
+import com.lyldz.ab.core.LockMode
+import com.lyldz.ab.core.LockPolicy
 import com.lyldz.ab.core.isValidCupMl
 import com.lyldz.ab.core.seriesName
 import com.lyldz.ab.data.Settings
@@ -139,6 +141,15 @@ fun SettingsScreen(
     var networkTimeoutSec by rememberSaveable { mutableIntStateOf(s.networkTimeoutSec) }
     var backgroundWeatherTimeoutSec by rememberSaveable { mutableIntStateOf(s.backgroundWeatherTimeoutSec) }
 
+    var lockMode by rememberSaveable { mutableStateOf(s.lockMode) }
+    var lockFirstMin by rememberSaveable { mutableIntStateOf(s.lockFirstMin) }
+    var lockSecondMin by rememberSaveable { mutableIntStateOf(s.lockSecondMin) }
+    var lockRepeatMin by rememberSaveable { mutableIntStateOf(s.lockRepeatMin) }
+    var lockMaxPerDay by rememberSaveable { mutableIntStateOf(s.lockMaxPerDay) }
+    var lockSnoozeMin by rememberSaveable { mutableIntStateOf(s.lockSnoozeMin) }
+    var lockMaxSnoozePerDay by rememberSaveable { mutableIntStateOf(s.lockMaxSnoozePerDay) }
+    var lockAutoReleaseMin by rememberSaveable { mutableIntStateOf(s.lockAutoReleaseMin) }
+
     var timeDialog by remember { mutableStateOf<Int?>(null) } // 0 kalkış, 1 yatış
     var resetDialog by remember { mutableStateOf(false) }
     var restoredFromBackup by remember { mutableStateOf(false) }
@@ -188,6 +199,14 @@ fun SettingsScreen(
         maxHints = s.maxHints
         networkTimeoutSec = s.networkTimeoutSec
         backgroundWeatherTimeoutSec = s.backgroundWeatherTimeoutSec
+        lockMode = s.lockMode
+        lockFirstMin = s.lockFirstMin
+        lockSecondMin = s.lockSecondMin
+        lockRepeatMin = s.lockRepeatMin
+        lockMaxPerDay = s.lockMaxPerDay
+        lockSnoozeMin = s.lockSnoozeMin
+        lockMaxSnoozePerDay = s.lockMaxSnoozePerDay
+        lockAutoReleaseMin = s.lockAutoReleaseMin
     }
 
     val draft = s.copy(
@@ -226,6 +245,14 @@ fun SettingsScreen(
         maxHints = maxHints,
         networkTimeoutSec = networkTimeoutSec,
         backgroundWeatherTimeoutSec = backgroundWeatherTimeoutSec,
+        lockMode = lockMode,
+        lockFirstMin = lockFirstMin,
+        lockSecondMin = lockSecondMin,
+        lockRepeatMin = lockRepeatMin,
+        lockMaxPerDay = lockMaxPerDay,
+        lockSnoozeMin = lockSnoozeMin,
+        lockMaxSnoozePerDay = lockMaxSnoozePerDay,
+        lockAutoReleaseMin = lockAutoReleaseMin,
     )
     val latestDraft by rememberUpdatedState(draft)
     val latestSaved by rememberUpdatedState(s)
@@ -417,6 +444,26 @@ fun SettingsScreen(
             )
             HorizontalDivider(color = Ab.line)
             PermissionsContent()
+        }
+
+        // Su Kilidi
+        SettingsGroup(stringResource(R.string.grp_lock)) {
+            LockSetupSection(
+                mode = lockMode,
+                onMode = { lockMode = it },
+                policy = LockPolicy(
+                    lockFirstMin, lockSecondMin, lockRepeatMin, lockMaxPerDay, lockSnoozeMin, lockMaxSnoozePerDay, lockAutoReleaseMin,
+                ),
+                onPolicy = {
+                    lockFirstMin = it.firstMin
+                    lockSecondMin = it.secondMin
+                    lockRepeatMin = it.repeatMin
+                    lockMaxPerDay = it.maxPerDay
+                    lockSnoozeMin = it.snoozeMin
+                    lockMaxSnoozePerDay = it.maxSnoozePerDay
+                    lockAutoReleaseMin = it.autoReleaseMin
+                },
+            )
         }
 
         // 3. Bardak ve Kısayollar

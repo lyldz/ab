@@ -3,7 +3,11 @@ package com.lyldz.ab.notify
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import android.app.NotificationManager
 import android.content.Context
+import android.media.AudioManager
+import com.lyldz.ab.core.LockFire
+import com.lyldz.ab.core.LockMode
 import android.content.Intent
 import android.net.ConnectivityManager
 import androidx.room.Room
@@ -48,6 +52,7 @@ class NotifyAndOfflineTest {
 
     @After
     fun tearDown() {
+        runBlocking { SettingsStore(ctx).resetToDefaults(keepOnboarded = false) } // DataStore testler arasında paylaşılır
         db.close()
     }
 
@@ -123,5 +128,84 @@ class NotifyAndOfflineTest {
         val goals = db.intake().allGoals()
         assertTrue(goals.any { it.day == todayStr && it.goalMl == repo.todayNow().goalMl })
         assertEquals(null, repo.settingsNow().tempDay)
+    }
+
+    private class RecordingPresenter : LockPresenter {
+        val fires = mutableListOf<LockFire>()
+        override suspend fun present(context: Context, fire: LockFire) {
+            fires += fire
+        }
+    }
+
+    private fun lockNotification() = shadowOf(ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).getNotification(LOCK_NOTIF_ID)
+
+    @Test
+    @Config(sdk = [34])
+    fun showLockFallsBackToHeadsUpWithoutFullScreenPermission() {
+        shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        // Robolectric'te Android 14 tam ekran izni varsayılan olarak verilmemiş sayılır
+        assertFalse(nm.canUseFullScreenIntent())
+
+        Notifier.showLock(ctx, "3 saattir su içmedin", cupMl = 250)
+
+        val n = lockNotification()
+        assertNotNull(n)
+        assertNull(n.fullScreenIntent)
+        assertNotNull(n.contentIntent)
+        assertEquals(1, n.actions.size)
+        assertEquals(LOCK_CHANNEL_ID, n.channelId)
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun showLockAttachesFullScreenIntentWhenAllowed() {
+        shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        Notifier.showLock(ctx, "text", cupMl = 250)
+        assertNotNull(lockNotification().fullScreenIntent)
+
+        Notifier.showLock(ctx, "text", cupMl = 250, allowFullScreen = false) // uygulama ön planda
+        assertNull(lockNotification().fullScreenIntent)
+    }
+
+    @Test
+    fun showLockWithoutNotificationPermissionPostsNothing() {
+        shadowOf(ctx).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        Notifier.showLock(ctx, "text", cupMl = 250)
+        assertNull(lockNotification())
+    }
+
+    @Test
+    fun lockFireDuringCallIsRetriedWithoutSpendingQuota() = runBlocking {
+        val zone = ZoneId.of("UTC")
+        val day = LocalDate.of(2031, 3, 3)
+        val noon = day.atStartOfDay(zone).plusHours(12).toInstant().toEpochMilli()
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true, windowStartMin = 420, windowEndMin = 1260, lockMode = LockMode.FULLSCREEN))
+        val presenter = RecordingPresenter()
+        val reminders = Reminders(ctx, repo, presenter) { noon }
+        val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+        audio.mode = AudioManager.MODE_IN_CALL
+        reminders.onLockFire(zone)
+        assertTrue(presenter.fires.isEmpty())
+        assertEquals(noon + LOCK_CALL_RETRY_MS, shadowOf(am).nextScheduledAlarm?.triggerAtTime)
+        assertTrue("kilit hâlâ zamanı gelmiş olmalı", repo.nextLockAtMs(noon, zone)!! <= noon)
+
+        audio.mode = AudioManager.MODE_NORMAL
+        reminders.onLockFire(zone)
+        assertEquals(1, presenter.fires.size)
+        assertEquals(1, presenter.fires.single().shownToday)
+    }
+
+    @Test
+    fun lockFireWithModeOffShowsNothing() = runBlocking {
+        val zone = ZoneId.of("UTC")
+        val noon = LocalDate.of(2031, 3, 3).atStartOfDay(zone).plusHours(12).toInstant().toEpochMilli()
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true, windowStartMin = 420, windowEndMin = 1260, lockMode = LockMode.OFF))
+        val presenter = RecordingPresenter()
+        Reminders(ctx, repo, presenter) { noon }.onLockFire(zone)
+        assertTrue(presenter.fires.isEmpty())
     }
 }
