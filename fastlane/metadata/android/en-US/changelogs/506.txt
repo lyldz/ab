@@ -1,0 +1,1 @@
+WaterOrb shows a gently swaying base water layer even when empty, icon SVGs and README logo moved to the new Concept A, and lint issues fixed.

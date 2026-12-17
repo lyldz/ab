@@ -1,0 +1,1 @@
+WaterOrb boş halde de dibinde hafifçe sallanan taban suyu gösterir, ikon SVG'leri ve README logosu yeni Konsept A'ya taşındı, lint sorunları giderildi.
