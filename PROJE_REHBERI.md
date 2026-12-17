@@ -41,7 +41,7 @@
 | `AndroidManifest.xml` | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_COARSE_LOCATION`, `POST_NOTIFICATIONS`, isteğe bağlı `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `REQUEST_INSTALL_PACKAGES` izinleri, `FileProvider`, alıcılar, Glance widget ve `AbTileService`. |
 | `AbApp.kt` & `MainActivity.kt` | Manuel DI kökü, tek veri mutasyon hattı, edge-to-edge ekran, tema/dil sarmalayıcısı ve 3 ana hedefli duyarlı kabuk. |
 | `core/{Hydration,Day,Stats,Version}.kt` | Saf test edilebilir çekirdek mantık: hedef/plan/tempo formülleri, yaz saati uyumlu gün sınırları, seri/grafik istatistikleri, sürüm kod adları. |
-| `data/{Db,SettingsStore,AbRepository,Backup,WeatherApi,Loc,Updater}.kt` | Room v3 + migrasyonlar, DataStore ayarları, tek depo katmanı, JSON yedekleme, Open-Meteo istemcisi, `LocationManager` yardımcısı ve imzalı GitHub APK güncelleyici. |
+| `data/{Db,SettingsStore,AbRepository,Backup,WeatherApi,Loc,Updater}.kt` | Room v4 + migrasyonlar, DataStore ayarları, tek depo katmanı, JSON yedekleme, Open-Meteo istemcisi, `LocationManager` yardımcısı ve imzalı GitHub APK güncelleyici. |
 | `notify/{Notifier,Reminders,Receivers}.kt` | Bildirim kanalları (`reminders`, `goal_updates`), AlarmManager planlayıcı, `ReminderReceiver` ve `SystemEventsReceiver` (`BOOT_COMPLETED`, `DATE_CHANGED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED`). |
 | `widget/AbWidget.kt` & `tile/AbTileService.kt` | Jetpack Glance ana ekran widget'ı ve Hızlı Ayarlar karesi. |
 | `ui/*` & `ui/theme/Theme.kt` | Compose ekranları (`Home`, `Stats`, `History`, `Settings`, `Profile`, `Onboarding`), `WaterOrb` / `Vessels`, `MainViewModel`, `Format`, `AppLocale` ve Palette 2 tema token'ları. |
