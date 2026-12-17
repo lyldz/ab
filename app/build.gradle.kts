@@ -84,7 +84,7 @@ ksp {
 // Room 2.8 schema JSON processing requires kotlinx.serialization 1.8.1.
 configurations.configureEach {
     resolutionStrategy.force(
-        "org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0",
         "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1",
     )
 }
