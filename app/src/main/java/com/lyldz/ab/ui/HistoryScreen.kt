@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,7 +69,6 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DateTextStyle
 import java.time.temporal.WeekFields
-import java.util.Locale
 
 /** Geçmiş günlerin takvimi ve günlük toplamları; listedeki aralık ayarlardan yönetilir. */
 @Composable
@@ -83,7 +83,7 @@ fun HistoryScreen(
     onAddForDay: ((LocalDate, Int, Int) -> Unit)? = null,
 ) {
     BackHandler(onBack = onBack)
-    val fmt = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
+    val fmt = DateTimeFormatter.ofPattern("EEE, d MMM", LocalConfiguration.current.locales[0])
     val today = stats.lastOrNull()?.day ?: LocalDate.now()
     var addingDay by remember { mutableStateOf<LocalDate?>(null) }
 
@@ -193,7 +193,7 @@ private fun HistoryCalendar(
     selectedDay: LocalDate? = null,
     showMonthlySummary: Boolean = false,
 ) {
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val monthFormatter = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
     val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale) }
     val currentMonth = YearMonth.from(today)
@@ -437,7 +437,7 @@ fun HomeCalendarArea(
     onMonthChange: (YearMonth) -> Unit,
     onSelectDay: (LocalDate) -> Unit,
 ) {
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val selectedDayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale) }
     val entryTimeFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
 
@@ -518,7 +518,7 @@ private fun PastDayAddDialog(
     onDismiss: () -> Unit,
     onAdd: (LocalDate, Int, Int) -> Unit,
 ) {
-    val chipFmt = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+    val chipFmt = DateTimeFormatter.ofPattern("d MMM", LocalConfiguration.current.locales[0])
     val recentDays = remember(today) { (0L..6L).map { today.minusDays(it) } }
     var selectedDay by remember(initialDay) { mutableStateOf(initialDay) }
     var text by remember { mutableStateOf(defaultCupMl.toString()) }

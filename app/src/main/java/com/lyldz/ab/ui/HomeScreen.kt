@@ -84,6 +84,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -146,6 +147,7 @@ fun HomeScreen(
 ) {
     val s = today.settings
     val context = LocalContext.current
+    val resources = LocalResources.current
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     var undoBanner by remember { mutableStateOf<Triple<Long, String, () -> Unit>?>(null) }
@@ -395,7 +397,7 @@ fun HomeScreen(
                 ),
             )
         }
-        showUndo(context.getString(R.string.added_vol, fmtVol(ml, s.unit))) { performUndo() }
+        showUndo(resources.getString(R.string.added_vol, fmtVol(ml, s.unit))) { performUndo() }
     }
 
     val remaining = today.goalMl - today.drankMl
@@ -720,7 +722,7 @@ fun HomeScreen(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 spawnUndoDroplet(e.ml)
                 onDelete(e)
-                showUndo(context.getString(R.string.deleted_vol, fmtVol(e.ml, s.unit))) { onRestore(e) }
+                showUndo(resources.getString(R.string.deleted_vol, fmtVol(e.ml, s.unit))) { onRestore(e) }
             },
         )
     }
