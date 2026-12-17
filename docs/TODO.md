@@ -25,7 +25,6 @@ Son güncelleme: 2026-11-12. Durum: uygulama telefonda yalnızca kısmen denendi
 - [ ] Geçmiş güne kayıt ekleme (U-04)
 - [ ] Dil (tr/en elle seçim) ve tema ayarı; Material You (B-08)
 - [ ] "Hatırlatmalar gelmiyor mu?" pil rehberi: marka tespiti, dontkillmyapp (T-06)
-- [ ] "Tam zamanında" alarm seçeneği, SCHEDULE_EXACT_ALARM (T-03)
 - [ ] Yeniden başlatma alarmlarının yalnızca hatırlatma açıkken etkinleştirilmesi (T-04)
 - [ ] ktlint + detekt, CI'da zorunlu (T-10)
 - [ ] Erişilebilirlik gözden geçirme (U-11), 48 dp dokunma alanı denetimi
