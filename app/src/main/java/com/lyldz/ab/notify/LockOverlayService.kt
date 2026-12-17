@@ -68,7 +68,7 @@ private const val VALIDATE_EVERY_TICKS = 3
  * katmanı barındırır. Her çıkış yolu (içtim, ertele, kapat, acil arama, otomatik bırakma, arama, hizmetin ölmesi)
  * katmanı kaldırır ve hizmeti durdurur; ön plan hizmeti ya da katman başlatılamazsa tam ekran bildirime düşer.
  */
-class LockOverlayService : Service() {
+open class LockOverlayService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var windowManager: WindowManager? = null
@@ -164,11 +164,15 @@ class LockOverlayService : Service() {
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
-        ServiceCompat.startForeground(this, LOCK_SERVICE_NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        enterForeground(notification)
         true
     } catch (e: Exception) {
         Log.e("ab", "lock overlay foreground start failed", e)
         false
+    }
+
+    internal open fun enterForeground(notification: Notification) {
+        ServiceCompat.startForeground(this, LOCK_SERVICE_NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
     private fun showOverlay(): Boolean {
