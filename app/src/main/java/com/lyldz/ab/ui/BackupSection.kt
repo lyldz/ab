@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lyldz.ab.AbApp
@@ -46,6 +47,7 @@ private const val MAX_BACKUP_BYTES = 20_000_000
 @Composable
 fun BackupSection(onRestored: () -> Unit) {
     val ctx = LocalContext.current
+    val res = LocalResources.current
     val app = ctx.applicationContext as AbApp
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
@@ -61,7 +63,7 @@ fun BackupSection(onRestored: () -> Unit) {
                     ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
             }.isSuccess
-            message = ctx.getString(if (ok) R.string.backup_exported else R.string.backup_export_failed)
+            message = res.getString(if (ok) R.string.backup_exported else R.string.backup_export_failed)
             busy = false
         }
     }
@@ -75,7 +77,7 @@ fun BackupSection(onRestored: () -> Unit) {
                 }.getOrNull()
             }
             busy = false
-            if (data == null) message = ctx.getString(R.string.backup_invalid) else pending = data
+            if (data == null) message = res.getString(R.string.backup_invalid) else pending = data
         }
     }
 
@@ -85,7 +87,7 @@ fun BackupSection(onRestored: () -> Unit) {
         message?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { exportLauncher.launch("${ctx.getString(R.string.backup_filename_prefix)}-${LocalDate.now()}.json") },
+                onClick = { exportLauncher.launch("${res.getString(R.string.backup_filename_prefix)}-${LocalDate.now()}.json") },
                 enabled = !busy,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.backup_export)) }
@@ -115,8 +117,8 @@ fun BackupSection(onRestored: () -> Unit) {
                         scope.launch {
                             val n = runCatching { app.importBackup(d) }.getOrNull()
                             busy = false
-                            if (n == null) message = ctx.getString(R.string.backup_import_failed) else {
-                                message = ctx.getString(R.string.backup_imported, n)
+                            if (n == null) message = res.getString(R.string.backup_import_failed) else {
+                                message = res.getString(R.string.backup_imported, n)
                                 val recreate = AppLocale.apply(ctx, d.settings.language)
                                 onRestored()
                                 if (recreate) (ctx as? android.app.Activity)?.recreate()
