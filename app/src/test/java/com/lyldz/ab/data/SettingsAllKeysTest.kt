@@ -17,7 +17,7 @@ class SettingsAllKeysTest {
     @Test fun everyFieldIsCoveredByThisSuite() {
         // Yeni bir alan eklenirse bu sayı ve aşağıdaki testler birlikte güncellenmeli.
         val fields = Settings::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(49, fields.size)
+        assertEquals(57, fields.size)
     }
 
     @Test fun newSettingsDefaultToTheOldHardcodedValues() {
@@ -126,6 +126,30 @@ class SettingsAllKeysTest {
         assertEquals(80, o.weightKg)
         assertEquals(listOf(100, 500, 3, 10, 6), listOf(o.minReminderMl, o.maxReminderMl, o.maxHints, o.networkTimeoutSec, o.backgroundWeatherTimeoutSec))
         assertEquals(DropletStyle.CLUSTER, o.dropletStyle)
+    }
+
+    @Test fun lockSettingsDefaultClampAndSurviveBackup() {
+        assertEquals(com.lyldz.ab.core.LockMode.OFF, def.lockMode)
+        assertEquals(com.lyldz.ab.core.LockPolicy(), def.lockPolicy())
+        assertEquals(10, def.sanitized().lockSnoozeMin) // varsayılan ertele 10 dk, aralık dışına atılmaz
+        val lo = Settings(lockFirstMin = 0, lockSecondMin = 0, lockRepeatMin = 0, lockMaxPerDay = 0, lockSnoozeMin = 0, lockMaxSnoozePerDay = -1, lockAutoReleaseMin = 0).sanitized()
+        val hi = Settings(lockFirstMin = 9999, lockSecondMin = 9999, lockRepeatMin = 9999, lockMaxPerDay = 99, lockSnoozeMin = 999, lockMaxSnoozePerDay = 99, lockAutoReleaseMin = 99).sanitized()
+        assertEquals(listOf(15, 15, 15, 1, 1, 0, 1), listOf(lo.lockFirstMin, lo.lockSecondMin, lo.lockRepeatMin, lo.lockMaxPerDay, lo.lockSnoozeMin, lo.lockMaxSnoozePerDay, lo.lockAutoReleaseMin))
+        assertEquals(listOf(720, 720, 720, 12, 60, 5, 15), listOf(hi.lockFirstMin, hi.lockSecondMin, hi.lockRepeatMin, hi.lockMaxPerDay, hi.lockSnoozeMin, hi.lockMaxSnoozePerDay, hi.lockAutoReleaseMin))
+        val custom = def.copy(lockMode = com.lyldz.ab.core.LockMode.OVERLAY, lockFirstMin = 200, lockSecondMin = 90, lockRepeatMin = 45, lockMaxPerDay = 4, lockSnoozeMin = 15, lockMaxSnoozePerDay = 1, lockAutoReleaseMin = 3)
+        val json = Backup.toJson(BackupData(emptyList(), emptyList(), custom), "t", 1L)
+        assertEquals(custom.copy(onboarded = true), Backup.parse(json)!!.settings)
+        for (k in listOf("lock_day", "lock_shown_count", "lock_snooze_count", "lock_snooze_until_ms", "lock_tier_count", "lock_tier_ref_ms")) {
+            assertFalse(k, json.contains(k)) // çalışma durumu yedeğe girmez
+        }
+    }
+
+    @Test fun oldBackupWithoutLockFieldsOpensWithLockDefaults() {
+        val old = """{"format":"ab-backup","version":1,"settings":{"weightKg":80,"lockMode":"BOGUS","lockFirstMin":1,"lockSnoozeMin":"x"},"intakes":[],"goals":[]}"""
+        val o = Backup.parse(old)!!.settings
+        assertEquals(def.lockMode, o.lockMode)
+        assertEquals(def.lockPolicy(), o.lockPolicy())
+        assertEquals(def.lockPolicy(), Backup.parse("""{"format":"ab-backup","version":1}""")!!.settings.lockPolicy())
     }
 
     @Test fun badBackupValuesFallBackToDefaultsWithoutCrashing() {

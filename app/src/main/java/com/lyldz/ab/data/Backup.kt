@@ -1,6 +1,7 @@
 package com.lyldz.ab.data
 
 import com.lyldz.ab.core.Activity
+import com.lyldz.ab.core.LockMode
 import com.lyldz.ab.core.MAX_MANUAL_GOAL_ML
 import com.lyldz.ab.core.MAX_WEIGHT_KG
 import com.lyldz.ab.core.MIN_MANUAL_GOAL_ML
@@ -64,6 +65,14 @@ object Backup {
             .put("maxHints", s.maxHints)
             .put("networkTimeoutSec", s.networkTimeoutSec)
             .put("backgroundWeatherTimeoutSec", s.backgroundWeatherTimeoutSec)
+            .put("lockMode", s.lockMode.name)
+            .put("lockFirstMin", s.lockFirstMin)
+            .put("lockSecondMin", s.lockSecondMin)
+            .put("lockRepeatMin", s.lockRepeatMin)
+            .put("lockMaxPerDay", s.lockMaxPerDay)
+            .put("lockSnoozeMin", s.lockSnoozeMin)
+            .put("lockMaxSnoozePerDay", s.lockMaxSnoozePerDay)
+            .put("lockAutoReleaseMin", s.lockAutoReleaseMin)
         s.customReminderIntervalMin?.let { settings.put("customReminderIntervalMin", it) }
         s.goalOverrideMl?.let { settings.put("goalOverrideMl", it) }
         s.city?.let { settings.put("city", it) }
@@ -137,6 +146,14 @@ object Backup {
             maxHints = so.optInt("maxHints", def.maxHints).takeIf { it in 1..10 } ?: def.maxHints,
             networkTimeoutSec = so.optInt("networkTimeoutSec", def.networkTimeoutSec).takeIf { it in 3..30 } ?: def.networkTimeoutSec,
             backgroundWeatherTimeoutSec = so.optInt("backgroundWeatherTimeoutSec", def.backgroundWeatherTimeoutSec).takeIf { it in 3..30 } ?: def.backgroundWeatherTimeoutSec,
+            lockMode = runCatching { LockMode.valueOf(so.optString("lockMode")) }.getOrDefault(def.lockMode),
+            lockFirstMin = so.optInt("lockFirstMin", def.lockFirstMin).takeIf { it in 15..720 } ?: def.lockFirstMin,
+            lockSecondMin = so.optInt("lockSecondMin", def.lockSecondMin).takeIf { it in 15..720 } ?: def.lockSecondMin,
+            lockRepeatMin = so.optInt("lockRepeatMin", def.lockRepeatMin).takeIf { it in 15..720 } ?: def.lockRepeatMin,
+            lockMaxPerDay = so.optInt("lockMaxPerDay", def.lockMaxPerDay).takeIf { it in 1..12 } ?: def.lockMaxPerDay,
+            lockSnoozeMin = so.optInt("lockSnoozeMin", def.lockSnoozeMin).takeIf { it in 1..60 } ?: def.lockSnoozeMin,
+            lockMaxSnoozePerDay = so.optInt("lockMaxSnoozePerDay", def.lockMaxSnoozePerDay).takeIf { it in 0..5 } ?: def.lockMaxSnoozePerDay,
+            lockAutoReleaseMin = so.optInt("lockAutoReleaseMin", def.lockAutoReleaseMin).takeIf { it in 1..15 } ?: def.lockAutoReleaseMin,
             onboarded = true,
         )
         val intakes = mutableListOf<Intake>()

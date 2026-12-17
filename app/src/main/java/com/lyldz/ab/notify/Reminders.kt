@@ -8,6 +8,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import com.lyldz.ab.R
+import com.lyldz.ab.core.LockMode
 import com.lyldz.ab.core.Plan
 import com.lyldz.ab.core.nextPlan
 import com.lyldz.ab.core.paceMl
@@ -31,7 +32,11 @@ import kotlin.math.roundToInt
  * shortcut: inexact setAndAllowWhileIdle, Doze'da dakikalar kayabilir; "tam zamanında"
  * ayarı (SCHEDULE_EXACT_ALARM) istenirse eklenir.
  */
-class Reminders(private val context: Context, private val repo: AbRepository) {
+class Reminders(
+    private val context: Context,
+    private val repo: AbRepository,
+    private val lockPresenter: LockPresenter = NoopLockPresenter,
+) {
     private val alarm: AlarmManager? = context.getSystemService(AlarmManager::class.java)
 
     private fun pending(notify: Boolean): PendingIntent = PendingIntent.getBroadcast(
@@ -43,6 +48,12 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
     private fun morningPending(): PendingIntent = PendingIntent.getBroadcast(
         context, 1,
         Intent(context, ReminderReceiver::class.java).setAction(ACTION_MORNING),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun lockPending(): PendingIntent = PendingIntent.getBroadcast(
+        context, 2,
+        Intent(context, ReminderReceiver::class.java).setAction(ACTION_LOCK_FIRE),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -122,8 +133,38 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
     /** Alarmı kurar ve widget ile Hızlı Ayarlar kutucuğunu tazeler; her veri değişiminden sonra bu çağrılır. */
     suspend fun reschedule(zone: ZoneId = repo.zoneNow()) {
         scheduleAlarm(zone)
+        scheduleLockAlarm(zone)
         runCatching { AbWidget().updateAll(context) }
         AbTileService.requestRefresh(context)
+    }
+
+    /** Su Kilidi alarmı hatırlatmalardan ayrı bir PendingIntent'tir; mod kapalıyken yalnızca o iptal edilir. */
+    private suspend fun scheduleLockAlarm(zone: ZoneId) {
+        try {
+            val s = repo.settingsNow()
+            val at = if (s.onboarded && s.lockMode != LockMode.OFF) repo.nextLockAtMs(System.currentTimeMillis(), zone) else null
+            if (at == null) {
+                runCatching { alarm?.cancel(lockPending()) }
+            } else {
+                scheduleAt(at, lockPending(), s.preferExactAlarm)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("ab", "lock schedule failed", e) // kilit hatası hatırlatma akışını bozmasın
+        }
+    }
+
+    /**
+     * Kilit alarmı teslimi: güncel veriyle doğrulanır, geçerliyse kota/kademe işlenir ve sunucu kancası çağrılır;
+     * geçersiz (yinelenen/erken/hedef dolmuş) alarm hiçbir şey harcamaz. Sonraki kilit her durumda planlanır.
+     */
+    suspend fun onLockFire(zone: ZoneId = repo.zoneNow()) {
+        try {
+            repo.consumeLockFire(System.currentTimeMillis(), zone)?.let { lockPresenter.present(context, it) }
+        } finally {
+            scheduleLockAlarm(zone)
+        }
     }
 
     private suspend fun scheduleAlarm(zone: ZoneId) {

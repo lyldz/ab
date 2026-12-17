@@ -13,6 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.lyldz.ab.core.AppZone
 
+/** Su Kilidi alarmı; hatırlatma alarmlarından ([ACTION_FIRE], [ACTION_MORNING]) bağımsızdır. */
+const val ACTION_LOCK_FIRE = "com.lyldz.ab.LOCK_FIRE"
+
 private fun BroadcastReceiver.async(context: Context, block: suspend (AbApp) -> Unit) {
     val app = context.applicationContext as? AbApp ?: return
     val result = goAsync()
@@ -36,6 +39,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 async(context) { it.reminders.onFire(notify) }
             }
             ACTION_MORNING -> async(context) { it.reminders.onMorning() }
+            ACTION_LOCK_FIRE -> async(context) { it.reminders.onLockFire() }
             ACTION_ADD -> {
                 val ml = intent.getIntExtra(EXTRA_ML, 0).takeIf { it > 0 }
                     ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT)
