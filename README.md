@@ -140,6 +140,10 @@ flowchart TD
 sha256sum -c app-release.apk.sha256
 ```
 
+### PR'dan APK indirme
+
+Aynı depodaki açık PR için oluşturulan debug APK'yı PR yorumundaki Release bağlantısından veya GitHub'daki **Releases** sayfasındaki ilgili ön sürümden indirebilirsin. Dosya adı `<repo>-pr<numara>-debug.apk` biçimindedir. Fork PR'larında yazma izni olmadığından Release yayımlanmaz. PR kapatılınca ön sürüm ve etiketi silinir.
+
 ### Kaynaktan derleme
 
 **Önkoşullar**
