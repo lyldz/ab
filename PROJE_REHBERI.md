@@ -22,7 +22,6 @@
    - **Sabit Günlük Aralık, Dinamik Miktar:** `reminderIntervalMin()` özel aralık (`15–240 dk`) verilmişse onu, yoksa `baseIntervalMin(windowStartMin, windowEndMin, cupMl, planGoalMl)` sonucunu kullanır (hava durumu eki aralığı sıklaştırmaz). Geri kalındığında bildirim yağmuru yapmaz; `nextPlan`, miktarı `50 ml` adımına yuvarlayıp ayarlardaki alt/üst sınırlara ve kalan suya göre sınırlar (varsayılan `100–500 ml`).
    - Rutin penceresi `uyanış -> yatış - stopBeforeBedMin` (varsayılan 120 dk; 06:30–20:00), tempo (`pace`) pencere boyunca doğrusal beklenene göre `±paceToleranceMl` (varsayılan ±50 ml) hesaplanır.
 3. **Kalıcı Depolama & Yedekleme:**
-   - **Room v3 (`data/Db.kt`):** `intake(id, atMs, ml, source)` (`APP=0, NOTIFICATION=1, WIDGET=2, TILE=3`) ve tarihsel istatistikler için `day_goal(day, goalMl)` tabloları. Açık `MIGRATION_1_2` ve `MIGRATION_2_3` tanımlıdır (`exportSchema = true`, şema `app/schemas`).
    - **DataStore (`data/SettingsStore.kt`):** `sanitized()` ile sınır denetimli 35+ ayar alanı ve geçmişi koruyan `resetToDefaults`.
    - **JSON Yedekleme (`data/Backup.kt`):** SAF dosya seçiciyle `ab-backup` v1 dışa/içe aktarım (`atMs+ml` tekrarsız birleştirme + ayar ve dil eşitleme).
 4. **Alarm, Bildirim, Hava Durumu, Widget & Güncelleyici:**
