@@ -95,7 +95,7 @@ Tasarım kaynağı: kullanıcının `/root/ab-water-reminder/` klasörü (CLAUDE
 | Yol | Ne yapar |
 |---|---|
 | `AbApp.kt` | Application: `repo`, `reminders`; ortak yol `addWater/undoWater/deleteEntry/restoreEntry/editEntry` → `afterChange()` (alarmı tazele + bildirimi güncelle + widget'ı yenile) |
-| `MainActivity.kt` | `AbRoot`: tema (ayara göre), sistem çubuğu stili, ilk açılışta hava + alarm + durum bildirimi; `AbContent`: onboarding ya da 4 sekme; `EXTRA_CUSTOM` |
+| `MainActivity.kt` | `AbRoot`: tema (ayara göre), sistem çubuğu stili, ilk açılışta hava + alarm + durum bildirimi; `AbContent`: onboarding ya da 3 ana hedefli duyarlı kabuk; `EXTRA_CUSTOM` |
 | `core/Hydration.kt` | Saf mantık: `Activity`, `tempExtraMl`, `baseGoalMl`, `dailyGoalMl`, `nextPlan`, `paceMl`, `roundTo10`, sabitler |
 | `core/Day.kt`, `core/Stats.kt` | Gün sınırları (yaz saati dahil), `withMinuteOfDay`; `buildDayStats`, `summarize` |
 | `data/Db.kt` | Room v3: `intake` (id, atMs, ml, source) ve `day_goal` (day, goalMl); `MIGRATION_1_2` (source sütunu), `MIGRATION_2_3` (day_goal) |
