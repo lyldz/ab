@@ -50,7 +50,7 @@
 ### B. Testler, Dokümanlar & CI/CD
 | Dosya / Klasör | Görev |
 |---|---|
-| `app/src/test/java/com/lyldz/ab/` | 15 test sınıfı (`HydrationTest`, `DayTest`, `StatsTest`, `VersionTest`, `MigrationTest`, `CupDialogSmokeTest`, `AbRepositoryTest`, `BackupTest`, `SettingsStoreTest`, `UpdaterTest`, `WeatherApiTest`, `NotifyAndOfflineTest`, `FormatTest`, `SmokeTest`, `ScreenshotSmokeTest`). |
+| `app/src/test/java/com/lyldz/ab/` | 20 test sınıfı (`HydrationTest`, `DayTest`, `StatsTest`, `VersionTest`, `MigrationTest`, `CupDialogSmokeTest`, `AbRepositoryTest`, `BackupTest`, `SettingsStoreTest`, `UpdaterTest`, `WeatherApiTest`, `NotifyAndOfflineTest`, `FormatTest`, `SmokeTest`, `ScreenshotSmokeTest`, `AuditSmokeTest`, `HomeHeaderSmokeTest`, `ScreenshotNightSmokeTest`, `SettingsAllKeysTest`, `WaterEffectsTest`). |
 | `docs/{SPEC,DECISIONS,ARCHITECTURE,TODO}.md`, `ab.md`, `CHANGELOG.md`, `CLAUDE.md` | Teknik şartname, mimari kararlar, görev listesi, sürüm geçmişi ve oturum notları. |
 | `fastlane/metadata/android/{en-US,tr-TR}/` | Mağaza metinleri ve `versionCode` bazlı sürüm notları. |
 | `.github/workflows/ci.yml` | `main` push ve PR'larda `CI=true` ile `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` çalıştırır, debug APK ve ekran görüntülerini artifact olarak yükler. |
