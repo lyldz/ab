@@ -127,6 +127,23 @@ internal fun orbWaterSurfaceY(centerY: Float, innerRadius: Float, fraction: Floa
     return bottom - (bottom - top) * fraction.coerceIn(0f, 1f)
 }
 
+/** Boş (%0) halde küre dibinde görünen ince taban su seviyesi (yalnızca görsel; metinler 0 kalır). */
+internal const val EMPTY_ORB_BASE_LEVEL = 0.08f
+
+/** Çizimde kullanılan su seviyesi: gerçek doluluk korunur, boşken dibe ince bir taban su tabakası eklenir. */
+internal fun orbVisualWaterLevel(level: Float): Float =
+    level.coerceIn(0f, 1f).coerceAtLeast(EMPTY_ORB_BASE_LEVEL)
+
+/** Yavaş sarkaç sallanmasının anlık uç yüksekliği (px); [waveGain] 0 iken sıfır (düz, durgun yüzey). */
+internal fun orbSwayOffset(swayPhase: Float, waveGain: Float, amplitudePx: Float): Float =
+    amplitudePx * waveGain * sin(swayPhase)
+
+/** Yüzeyin yatay konuma göre eğimi: merkezde 0, uçlarda ters işaretli ve simetrik ([swayOffsetPx] kadar). */
+internal fun orbSwayTilt(x: Float, centerX: Float, innerRadius: Float, swayOffsetPx: Float): Float {
+    if (innerRadius <= 0f) return 0f
+    return swayOffsetPx * ((x - centerX) / innerRadius).coerceIn(-1f, 1f)
+}
+
 /**
  * Düğmeden WaterOrb su yüzeyine giden parabolik (Quadratic Bezier) yay için kontrol noktası.
  * [arcSide] ardışık dokunuşlarda (-1 / +1) hafif yanal kavisle damlaların üst üste binmesini önler.

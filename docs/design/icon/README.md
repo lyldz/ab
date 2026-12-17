@@ -1,7 +1,7 @@
 # Ab — İkon Paketi (Claude Code için)
 
-- **Uygulama ikonu / logo:** Damla şeklinde "A" (çizgisi dalga) + "b"
-- **Bildirim ikonu:** İçinde su olan tek "b", siyah-beyaz
+- **Uygulama ikonu / logo:** Konsept A: damla-ligatür "ab" (`a`'nın kuyruğu `b`'ye kıvrılır, `b`'nin iç boşluğu su damlasıdır)
+- **Bildirim ikonu:** Dolu su damlası içinde "b" negatif alanı, siyah-beyaz
 
 Bu klasörü projeye `docs/design/icon/` olarak kopyala, sonra Claude Code'a şunu söyle:
 
@@ -50,20 +50,19 @@ Bu klasörü projeye `docs/design/icon/` olarak kopyala, sonra Claude Code'a şu
 | Dosya | Açıklama |
 |---|---|
 | `android/res/...` | Doğrudan kullanılacak vector drawable'lar |
-| `svg/ab-app-icon.svg` | Uygulama ikonu, tam kare kaynak |
-| `svg/ab-logo.svg` | Logo, açık zemin (lacivert + mavi dalga) |
-| `svg/ab-logo-white.svg` | Logo, koyu zemin (beyaz + açık mavi dalga) |
-| `svg/ab-logo-mono.svg` | Logo, tek renk siyah |
-| `svg/ab-notification.svg` | Bildirim ikonu kaynağı (beyaz, tek b) |
+| `svg/ab-app-icon.svg` | Uygulama ikonu, tam kare kaynak (lacivert zemin + turkuaz gradyan ligatür) |
+| `svg/ab-logo.svg` | Logo, açık zemin (lacivert harfler + turkuaz damla), `ic_wordmark.xml` ile aynı |
+| `svg/ab-logo-white.svg` | Logo, koyu zemin (turkuaz gradyan), `ic_wordmark_light.xml` ile aynı |
+| `svg/ab-logo-mono.svg` | Logo, tek renk siyah (`ic_launcher_monochrome.xml`) |
+| `svg/ab-notification.svg` | Bildirim ikonu kaynağı (`ic_stat_ab.xml`, beyaz, damla içinde b) |
 | `store/ab-icon-512.png` | Play Store / F-Droid ikonu |
 | `preview.png` | Önizleme |
 
 ## Teknik notlar
 
 - **Renkler:**
-  - zemin `#0A2A43`
-  - harfler `#FFFFFF`
-  - dalga `#4FC3F7` (açık zeminde `#1E88E5`)
+  - zemin / açık zemin harfleri `#0B253A`
+  - damla ve koyu zemin harfleri `#5CE1E6` → `#A0E7E5` gradyan
 - **Ölçek:** Ön plan 0.86 oranında küçültüldü; 66dp güvenli alanda kalıyor, hiçbir maskede kesilmiyor.
 - **Bildirim ikonu:** 24dp, şeffaf zemin üzerinde beyaz silüet. Sistem tint uyguladığı için renk eklenmemeli.
 - **Temalı ikon:** `monochrome` katmanı tek renk; Android 13+ duvar kağıdına göre boyar.
