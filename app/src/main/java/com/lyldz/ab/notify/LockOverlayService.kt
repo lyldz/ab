@@ -61,6 +61,7 @@ const val LOCK_SERVICE_CHANNEL_ID = "water_lock_service"
 private const val LOCK_SERVICE_NOTIF_ID = 6
 private const val EXTRA_AUTO_RELEASE_MIN = "auto_release_min"
 private const val CALL_POLL_MS = 2_000L
+private const val VALIDATE_EVERY_TICKS = 3
 
 /**
  * Sert kilit: diğer uygulamaların üstünde tam ekran "Su zamanı" katmanı. Kısa ömürlü ön plan hizmeti (specialUse)
@@ -84,8 +85,12 @@ class LockOverlayService : Service() {
     private val autoRelease = Runnable { finishWith { it.reminders.reschedule() } }
     private val screenOffGiveUp = Runnable {
         // katman hiç görülmedi: kota ve kademe geri verilir, kilit ekran açılınca yeniden denenir
-        finishWith { it.repo.refundLockFire(); it.reminders.reschedule() }
+        val neverShown = !everShown
+        finishWith { if (neverShown) it.repo.refundLockFire(); it.reminders.reschedule() }
     }
+    private var everShown = false
+    private var pollTicks = 0
+    private var validating = false
     private var waitingToRestore = false
     private var restoring = false
     private val callPoll = object : Runnable {
@@ -94,7 +99,7 @@ class LockOverlayService : Service() {
             if (isCallActiveOrRinging()) {
                 finishWith { it.reminders.reschedule() }
             } else {
-                if (waitingToRestore) tryRestore()
+                if (waitingToRestore) tryRestore() else if (++pollTicks % VALIDATE_EVERY_TICKS == 0) validateVisible()
                 handler.postDelayed(this, CALL_POLL_MS)
             }
         }
@@ -113,6 +118,7 @@ class LockOverlayService : Service() {
         }
         if (started) return START_NOT_STICKY
         started = true
+        active = true
         val minutes = intent?.getIntExtra(EXTRA_AUTO_RELEASE_MIN, 5)?.coerceIn(1, 15) ?: 5
         countdown = LockCountdown(minutes * 60_000L, System.currentTimeMillis())
         scope.launch {
@@ -121,12 +127,17 @@ class LockOverlayService : Service() {
                 val today = app.repo.todayNow()
                 data = OverlayData(today, app.repo.lockSnoozeCount())
                 if (finished) return@launch
-                if (!showOverlay()) {
-                    fallbackToSoftLock()
-                    return@launch
-                }
                 registerScreenReceiver()
                 handler.postDelayed(callPoll, CALL_POLL_MS)
+                val env = SystemLockEnvironment(this@LockOverlayService)
+                if (!env.isScreenOn() || env.isKeyguardLocked()) {
+                    // tetikten sonra ekran kapandı/kilitlendi: katman eklenmez, kota geri verilmek üzere beklenir
+                    countdown?.pause(System.currentTimeMillis())
+                    waitingToRestore = true
+                    handler.postDelayed(screenOffGiveUp, LOCK_DEFER_RETRY_MS)
+                    return@launch
+                }
+                if (!showOverlay()) fallbackToSoftLock()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -209,6 +220,7 @@ class LockOverlayService : Service() {
         )
         return try {
             wm.addView(container, lp)
+            everShown = true
             windowManager = wm
             root = container
             o.moveTo(Lifecycle.State.RESUMED)
@@ -276,9 +288,7 @@ class LockOverlayService : Service() {
                 val zoned = java.time.Instant.ofEpochMilli(now).atZone(app.repo.zoneNow())
                 val minutes = zoned.hour * 60 + zoned.minute
                 if (finished) return@launch
-                val valid = s.lockMode == com.lyldz.ab.core.LockMode.OVERLAY && t.drankMl < t.goalMl &&
-                    minutes >= s.windowStartMin && minutes < s.windowEndMin
-                if (!valid || countdown?.isExpired(now) == true) {
+                if (!isStillValid(t, minutes) || countdown?.isExpired(now) == true) {
                     finishWith { it.reminders.reschedule() }
                     return@launch
                 }
@@ -312,6 +322,34 @@ class LockOverlayService : Service() {
                 fallbackToSoftLock()
             } finally {
                 restoring = false
+            }
+        }
+    }
+
+    private fun isStillValid(t: AbRepository.Today, minutes: Int): Boolean {
+        val s = t.settings
+        return s.lockMode == com.lyldz.ab.core.LockMode.OVERLAY && t.drankMl < t.goalMl &&
+            minutes >= s.windowStartMin && minutes < s.windowEndMin
+    }
+
+    /** Görünen katman da ayar/hedef/aralık değişince (ör. aralık bitti, su içildi) kaldırılır. */
+    private fun validateVisible() {
+        if (finished || validating || root == null) return
+        validating = true
+        scope.launch {
+            try {
+                val app = application as AbApp
+                val t = app.repo.todayNow()
+                val zoned = java.time.Instant.now().atZone(app.repo.zoneNow())
+                if (!finished && root != null && !isStillValid(t, zoned.hour * 60 + zoned.minute)) {
+                    finishWith { it.reminders.reschedule() }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ab", "lock overlay validation failed", e)
+            } finally {
+                validating = false
             }
         }
     }
@@ -369,6 +407,7 @@ class LockOverlayService : Service() {
 
     override fun onDestroy() {
         finished = true
+        active = false
         teardown()
         owner?.moveTo(Lifecycle.State.DESTROYED)
         owner = null
@@ -415,6 +454,11 @@ class LockOverlayService : Service() {
     }
 
     companion object {
+        /** Katman hizmeti çalışırken gelen yeni tetikler kota harcamadan ertelenir. */
+        @Volatile
+        var active = false
+            private set
+
         /**
          * Katmanı başlatır; izin yoksa ya da başlatma reddedilirse (ör. Android 12+ arka plan ön plan hizmeti kısıtı)
          * false döner ve çağıran yumuşak kademeye düşer.

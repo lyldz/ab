@@ -172,6 +172,10 @@ class Reminders(
         if (lockDue(now, zone)) {
             val s = repo.settingsNow()
             val overlay = s.lockMode == LockMode.OVERLAY
+            if (overlay && LockOverlayService.active) {
+                scheduleAt(now + LOCK_CALL_RETRY_MS, lockPending(), s.preferExactAlarm)
+                return
+            }
             val deferral = runCatching {
                 lockDeferral(
                     inCall = lockEnv.isInCall(),
