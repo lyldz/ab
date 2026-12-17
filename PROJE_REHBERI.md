@@ -73,7 +73,7 @@
 - [ ] **Gerçek Cihaz Doğrulaması:** MIUI/Samsung cihazlarda Doze/alarm zamanlaması ve mevcut kurulumlarda Room v1→v2→v3 geçişinin fiziksel cihazda doğrulanması.
 - [ ] **Erişilebilirlik Denetimi:** TalkBack ve büyük yazı tipi ölçeklerinde tüm ekranların test edilmesi.
 - [ ] **Room Şema & Kalite Otomasyonu:** CI'a `ktlint`/`detekt` eklenmesi.
-- [ ] **SDK & Mağaza Hazırlığı:** `targetSdk 35/36` + AGP 9 geçişi ve Play Store / F-Droid yayın hazırlıkları.
+- [ ] **SDK & Mağaza Hazırlığı:** `targetSdk 35/36` ve Play Store / F-Droid yayın hazırlıkları.
 
 ---
 
