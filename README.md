@@ -227,7 +227,7 @@ Katsayı (25 ml/kg) ve alt sınır (1500 ml) gelişmiş ayarlardan değiştirile
 
 - [ ] Gerçek cihazlarda alarm zamanlaması ve veritabanı geçişi doğrulaması
 - [ ] Erişilebilirlik denetimi (TalkBack, büyük yazı tipi)
-- [ ] Room şema dışa aktarımı, migrasyon testleri, CI'a `ktlint`/`detekt`
+- [ ] CI'a `ktlint`/`detekt`
 - [ ] Yeni `targetSdk` ve AGP 9 geçişi, Play Store / F-Droid hazırlığı
 - [ ] 0.4 "Pınar" serisi: içecek türleri, Ramazan/oruç modu veya antrenman günü hedefi
 - [ ] Yok sayılan hatırlatmalarda sıklığı azaltma
