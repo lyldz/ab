@@ -1,0 +1,25 @@
+name: Copilot Setup Steps
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+  pull_request:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      # Setup steps run before the agent firewall is enabled, so the Gradle
+      # wrapper, dependencies and any Android SDK packages AGP auto-installs
+      # are fetched here and stay available offline to the agent.
+      - name: Preinstall Gradle and Android dependencies
+        run: ./gradlew assembleDebug compileDebugUnitTestKotlin lintDebug
