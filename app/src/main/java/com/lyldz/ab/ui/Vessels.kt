@@ -439,10 +439,12 @@ fun WaterOrb(
                         size = size,
                         level = level,
                         phaseA = phaseA,
+                        swayPhase = swayPhase,
                         waveGain = waveGain,
                         ripple = ripple,
                         ringInsetPx = ORB_RING_INSET_DP.dp.toPx(),
                         frontAmpBasePx = 3.6.dp.toPx(),
+                        swayAmpPx = ORB_SWAY_AMPLITUDE_DP.dp.toPx(),
                     )
                     if (waterClip != null) {
                         clipPath(waterClip, clipOp = ClipOp.Difference) {
@@ -467,10 +469,12 @@ fun WaterOrb(
                         size = size,
                         level = level,
                         phaseA = phaseA,
+                        swayPhase = swayPhase,
                         waveGain = waveGain,
                         ripple = ripple,
                         ringInsetPx = ORB_RING_INSET_DP.dp.toPx(),
                         frontAmpBasePx = 3.6.dp.toPx(),
+                        swayAmpPx = ORB_SWAY_AMPLITUDE_DP.dp.toPx(),
                     )
                     if (waterClip != null) {
                         clipPath(waterClip, clipOp = ClipOp.Intersect) {
