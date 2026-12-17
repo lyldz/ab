@@ -15,7 +15,6 @@ interface LockEnvironment {
     fun isInCall(): Boolean
     fun isScreenOn(): Boolean
     fun isKeyguardLocked(): Boolean
-    fun canDrawOverlays(): Boolean
     /** Kullanım erişimi yoksa null: beyaz liste uygulanmaz. */
     fun foregroundPackage(nowMs: Long): String?
     fun protectedPackages(): Set<String>
@@ -36,7 +35,6 @@ class SystemLockEnvironment(
     override fun isKeyguardLocked(): Boolean =
         runCatching { context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
 
-    override fun canDrawOverlays(): Boolean = runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
     override fun foregroundPackage(nowMs: Long): String? = foreground.currentPackage(nowMs)
 

@@ -41,6 +41,7 @@ import com.lyldz.ab.AbApp
 import com.lyldz.ab.R
 import com.lyldz.ab.core.LOCK_DEFER_RETRY_MS
 import com.lyldz.ab.core.LockCountdown
+import com.lyldz.ab.core.lockDeferral
 import com.lyldz.ab.core.canSnooze
 import com.lyldz.ab.data.AbRepository
 import com.lyldz.ab.data.SOURCE_LOCK
@@ -81,13 +82,19 @@ class LockOverlayService : Service() {
     private class OverlayData(val today: AbRepository.Today, val snoozesUsed: Int)
 
     private val autoRelease = Runnable { finishWith { it.reminders.reschedule() } }
-    private val screenOffGiveUp = Runnable { finishWith { it.reminders.reschedule() } }
+    private val screenOffGiveUp = Runnable {
+        // katman hiç görülmedi: kota ve kademe geri verilir, kilit ekran açılınca yeniden denenir
+        finishWith { it.repo.refundLockFire(); it.reminders.reschedule() }
+    }
+    private var waitingToRestore = false
+    private var restoring = false
     private val callPoll = object : Runnable {
         override fun run() {
             if (finished) return
             if (isCallActiveOrRinging()) {
                 finishWith { it.reminders.reschedule() }
             } else {
+                if (waitingToRestore) tryRestore()
                 handler.postDelayed(this, CALL_POLL_MS)
             }
         }
@@ -234,18 +241,11 @@ class LockOverlayService : Service() {
                         countdown?.pause(now)
                         handler.removeCallbacks(autoRelease)
                         removeOverlayView()
+                        waitingToRestore = true
                         handler.removeCallbacks(screenOffGiveUp)
                         handler.postDelayed(screenOffGiveUp, LOCK_DEFER_RETRY_MS)
                     }
-                    Intent.ACTION_SCREEN_ON -> {
-                        handler.removeCallbacks(screenOffGiveUp)
-                        if (root != null) return
-                        if (countdown?.isExpired(now) == true) {
-                            finishWith { it.reminders.reschedule() }
-                        } else if (!showOverlay()) {
-                            fallbackToSoftLock()
-                        }
-                    }
+                    Intent.ACTION_SCREEN_ON -> if (root == null) tryRestore()
                 }
             }
         }
@@ -258,6 +258,62 @@ class LockOverlayService : Service() {
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+    }
+
+    /**
+     * Ekran açılınca katmanı hemen geri kurmaz: kilit hâlâ geçerli mi (mod, hedef, aralık) ve cihaz uygun mu
+     * (kilit ekranı, beyaz liste/navigasyon) yeniden denetlenir. Uygun değilse süre duraklatılmış kalır, 2 sn'de bir denenir.
+     */
+    private fun tryRestore() {
+        if (finished || restoring || root != null) return
+        restoring = true
+        scope.launch {
+            try {
+                val app = application as AbApp
+                val t = app.repo.todayNow()
+                val s = t.settings
+                val now = System.currentTimeMillis()
+                val zoned = java.time.Instant.ofEpochMilli(now).atZone(app.repo.zoneNow())
+                val minutes = zoned.hour * 60 + zoned.minute
+                if (finished) return@launch
+                val valid = s.lockMode == com.lyldz.ab.core.LockMode.OVERLAY && t.drankMl < t.goalMl &&
+                    minutes >= s.windowStartMin && minutes < s.windowEndMin
+                if (!valid || countdown?.isExpired(now) == true) {
+                    finishWith { it.reminders.reschedule() }
+                    return@launch
+                }
+                val env = SystemLockEnvironment(this@LockOverlayService)
+                val deferral = runCatching {
+                    lockDeferral(
+                        inCall = false,
+                        overlay = true,
+                        screenOn = env.isScreenOn(),
+                        keyguardLocked = env.isKeyguardLocked(),
+                        whitelist = s.lockWhitelist,
+                        foregroundPkg = { env.foregroundPackage(now) },
+                        protectedApps = env.protectedPackages(),
+                    )
+                }.getOrNull()
+                if (deferral != null) {
+                    waitingToRestore = true
+                    return@launch
+                }
+                data = OverlayData(t, data?.snoozesUsed ?: 0)
+                if (showOverlay()) {
+                    waitingToRestore = false
+                    handler.removeCallbacks(screenOffGiveUp)
+                } else {
+                    fallbackToSoftLock()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ab", "lock overlay restore failed", e)
+                fallbackToSoftLock()
+            } finally {
+                restoring = false
+            }
+        }
     }
 
     private fun isCallActiveOrRinging(): Boolean = runCatching {

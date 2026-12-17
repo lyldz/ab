@@ -202,13 +202,11 @@ class NotifyAndOfflineTest {
     private class FakeEnv(
         var screenOn: Boolean = true,
         var keyguard: Boolean = false,
-        var overlayAllowed: Boolean = true,
         var pkg: String? = null,
     ) : LockEnvironment {
         override fun isInCall() = false
         override fun isScreenOn() = screenOn
         override fun isKeyguardLocked() = keyguard
-        override fun canDrawOverlays() = overlayAllowed
         override fun foregroundPackage(nowMs: Long) = pkg
         override fun protectedPackages() = com.lyldz.ab.core.PROTECTED_PACKAGES
     }
@@ -238,13 +236,17 @@ class NotifyAndOfflineTest {
     }
 
     @Test
-    fun softModeAndMissingOverlayPermissionIgnoreScreenAndForegroundChecks() = runBlocking {
+    fun softModeIgnoresScreenAndForegroundChecksButOverlayModeDefersEvenWithoutPermission() = runBlocking {
         val zone = ZoneId.of("UTC")
         val noon = LocalDate.of(2031, 3, 6).atStartOfDay(zone).plusHours(12).toInstant().toEpochMilli()
         repo.saveSettings(Settings(weightKg = 70, onboarded = true, windowStartMin = 420, windowEndMin = 1260, lockMode = LockMode.OVERLAY))
         val presenter = RecordingPresenter()
-        Reminders(ctx, repo, presenter, FakeEnv(screenOn = false, overlayAllowed = false)) { noon }.onLockFire(zone)
-        assertEquals(1, presenter.fires.size) // izin yok: FULLSCREEN davranışı, #95 gibi
+        Reminders(ctx, repo, presenter, FakeEnv(screenOn = false)) { noon }.onLockFire(zone)
+        assertTrue(presenter.fires.isEmpty()) // katman izni olmasa da seçili mod OVERLAY: kota harcanmadan ertelenir
+
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true, windowStartMin = 420, windowEndMin = 1260, lockMode = LockMode.FULLSCREEN))
+        Reminders(ctx, repo, presenter, FakeEnv(screenOn = false)) { noon }.onLockFire(zone)
+        assertEquals(1, presenter.fires.size) // FULLSCREEN: #95 davranışı
     }
 
     @Test

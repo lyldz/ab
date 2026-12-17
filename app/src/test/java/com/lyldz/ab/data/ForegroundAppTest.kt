@@ -20,6 +20,13 @@ class ForegroundAppTest {
         assertEquals("com.b.b", resolveForeground(listOf(fg("com.waze"), fg("com.b.b"), bg("com.waze"))))
     }
 
+    @Test fun stoppingAnotherActivityOfTheSameAppKeepsItInForeground() {
+        val a = UsageEventRecord("com.waze", 1, "A")
+        val b = UsageEventRecord("com.waze", 1, "B")
+        assertEquals("com.waze", resolveForeground(listOf(a, b, UsageEventRecord("com.waze", 23, "A"))))
+        assertNull(resolveForeground(listOf(a, b, UsageEventRecord("com.waze", 23, "B"))))
+    }
+
     @Test fun noForegroundWhenLastAppWentToBackgroundOrNoEvents() {
         assertNull(resolveForeground(emptyList()))
         assertNull(resolveForeground(listOf(fg("com.a.a"), bg("com.a.a"))))

@@ -171,7 +171,7 @@ class Reminders(
         val now = nowMs()
         if (lockDue(now, zone)) {
             val s = repo.settingsNow()
-            val overlay = s.lockMode == LockMode.OVERLAY && lockEnv.canDrawOverlays()
+            val overlay = s.lockMode == LockMode.OVERLAY
             val deferral = runCatching {
                 lockDeferral(
                     inCall = lockEnv.isInCall(),

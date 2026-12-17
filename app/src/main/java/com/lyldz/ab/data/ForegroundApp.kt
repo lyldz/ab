@@ -9,7 +9,7 @@ import android.os.Build
 import android.os.Process
 
 /** Kullanım olayı: [type] `UsageEvents.Event` değeridir (1 = ön plana geçti, 2/23 = arka plana geçti/durdu). */
-data class UsageEventRecord(val pkg: String, val type: Int)
+data class UsageEventRecord(val pkg: String, val type: Int, val cls: String? = null)
 
 private const val EVENT_FOREGROUND = 1
 private const val EVENT_BACKGROUND = 2
@@ -18,10 +18,15 @@ private const val EVENT_STOPPED = 23
 /** Olaylar zaman sırasıyla verilir; son ön plana geçen paket, sonradan arka plana geçmediyse ön plandadır. */
 fun resolveForeground(events: List<UsageEventRecord>): String? {
     var current: String? = null
+    var currentCls: String? = null
     for (e in events) {
         when (e.type) {
-            EVENT_FOREGROUND -> current = e.pkg
-            EVENT_BACKGROUND, EVENT_STOPPED -> if (e.pkg == current) current = null
+            EVENT_FOREGROUND -> { current = e.pkg; currentCls = e.cls }
+            // olay activity düzeyindedir: aynı uygulamanın başka activity'si öndeyken eskisinin durması paketi silmez
+            EVENT_BACKGROUND, EVENT_STOPPED -> if (e.pkg == current && (e.cls == null || currentCls == null || e.cls == currentCls)) {
+                current = null
+                currentCls = null
+            }
         }
     }
     return current
@@ -50,7 +55,7 @@ class UsageStatsForegroundApp(private val context: Context) : ForegroundApp {
             while (events.hasNextEvent()) {
                 events.getNextEvent(e)
                 val pkg = e.packageName ?: continue
-                list.add(UsageEventRecord(pkg, e.eventType))
+                list.add(UsageEventRecord(pkg, e.eventType, e.className))
             }
             resolveForeground(list)
         }.getOrNull()
