@@ -112,8 +112,6 @@ Tasarım kaynağı: kullanıcının `/root/ab-water-reminder/` klasörü (CLAUDE
 
 **Veri akışı:** kayıt → `AbApp.addWater` → `repo.addIntake` → `reminders.reschedule` (alarm + sabah alarmı + hedef anlık görüntüsü + widget) → `refreshNotification`. Plan yoksa (hedef doldu/pencere bitti) yarın rutin başına "uyandırma" alarmı kurulur, bildirim göstermez.
 
-**Alarm:** inexact `setAndAllowWhileIdle` (izin gerektirmez; Doze'da dakikalar kayabilir). "Tam zamanında" seçeneği henüz yok.
-
 ---
 
 ## 5. Derleme, test, CI, dağıtım
