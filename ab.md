@@ -163,7 +163,7 @@ Eksiklerin tam listesi: `docs/TODO.md`.
 - Derleme ve birim testleri çalışma anı Compose çökmelerini yakalamaz; `SmokeTest` bunun için var.
 - `strings.xml` içinde kesme işareti `\'` olmalı (kaçışsız `'` kaynak derlemesini kırar).
 - Kotlin derleyici arka plan sürecinin "daemon terminated unexpectedly" mesajı düşük RAM'de zararsızdır; asıl sonuç `BUILD SUCCESSFUL/FAILED`.
-- Room şemasını değiştirirken migration yaz (kullanıcı eski kurulumun üstüne kuruyor); `exportSchema=false` olduğundan migration'lar elle doğrulanır.
+- Room şemasını değiştirirken migration yaz (kullanıcı eski kurulumun üstüne kuruyor).
 - Widget ve bildirim aynı kayıt yolunu (`AbApp.addWater`) kullanmalı, yoksa görünümler birbirinden kopar.
 
 - **Arayüzü görmek için CI ekran görüntüsü kullan** (Robolectric NATIVE grafik, `view.draw(Canvas)`; `captureToImage` Robolectric'te zaman aşımına düşer). Telefon geri bildirimiyle birlikte ana doğrulama yolu.
