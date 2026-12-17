@@ -86,7 +86,7 @@
 
 ## 5. Dikkat Edilmesi Gereken Teknik Kısıtlar
 - **Sıfır İzleme:** Google Play Services, Firebase, reklam, analitik veya kullanıcı hesabı kesinlikle eklenmemelidir.
-- **Bağımlılık Kilidi:** `lifecycle = 2.7.0` sürümü Compose BOM `2024.06.00` ile kilitlidir (`2.8.0` açılışta çöker).
+- **Android Araç Zinciri:** AGP 9 yerleşik Kotlin desteği sağlar; Kotlin Android eklentisi ayrıca uygulanmamalıdır. Compose BOM/lifecycle güncellemeleri compileSdk gereksinimleriyle birlikte test edilmelidir.
 - **Alarm İzni Kuralı:** `SCHEDULE_EXACT_ALARM` isteğe bağlıdır; `USE_EXACT_ALARM` **asla** kullanılmamalıdır.
 - **Sabit Metin Yasağı:** Tüm kullanıcı metinleri hem `res/values/strings.xml` hem `res/values-tr/strings.xml` içine eklenmeli, kesme işaretleri `\'` ile kaçırılmalı, Türkçe büyük/küçük harf dönüşümlerinde `Locale("tr")` kullanılmalıdır.
 - **Şema & Formül Disiplini:** `AbDb` değişikliklerinde açık Room migrasyonu yazılmalı; `docs/SPEC.md` içindeki hedef/hatırlatma formüllerinden sapma olacaksa önce `docs/DECISIONS.md` güncellenmelidir.
