@@ -11,6 +11,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lyldz.ab.core.Activity
 import com.lyldz.ab.core.GOAL_WARN_ML
+import com.lyldz.ab.core.LockMode
+import com.lyldz.ab.core.LockPolicy
+import com.lyldz.ab.core.LockState
+import com.lyldz.ab.core.normalized
 import com.lyldz.ab.core.MAX_CUP_ML
 import com.lyldz.ab.core.MAX_MANUAL_GOAL_ML
 import com.lyldz.ab.core.MAX_WEIGHT_KG
@@ -28,6 +32,7 @@ import com.lyldz.ab.core.dailyGoalMl
 import com.lyldz.ab.core.isValidCupMl
 import com.lyldz.ab.ui.DropletStyle
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
@@ -138,7 +143,27 @@ data class Settings(
     val networkTimeoutSec: Int = 10,
     /** Hatırlatma sırasında arka planda hava çekme üst süresi (3..30 sn). */
     val backgroundWeatherTimeoutSec: Int = 6,
+    /** Su Kilidi modu; kapalıyken hiçbir kilit alarmı kurulmaz. */
+    val lockMode: LockMode = LockMode.OFF,
+    /** Referanstan ilk kilide kadar dakika (15..720). */
+    val lockFirstMin: Int = 180,
+    /** İlk kilitten ikinciye kadar dakika (15..720). */
+    val lockSecondMin: Int = 120,
+    /** İkinciden sonraki kilitler arası dakika (15..720). */
+    val lockRepeatMin: Int = 60,
+    /** Günlük en çok kilit sayısı (1..12). */
+    val lockMaxPerDay: Int = 6,
+    /** Erteleme süresi (1..60 dk); varsayılan 10 dk, bu yüzden dakika aralığı 15'ten başlamaz. */
+    val lockSnoozeMin: Int = 10,
+    /** Günlük en çok erteleme (0..5). */
+    val lockMaxSnoozePerDay: Int = 2,
+    /** Kilidin kendiliğinden kalkma süresi (1..15 dk). */
+    val lockAutoReleaseMin: Int = 5,
 ) {
+    fun lockPolicy() = LockPolicy(
+        lockFirstMin, lockSecondMin, lockRepeatMin, lockMaxPerDay, lockSnoozeMin, lockMaxSnoozePerDay, lockAutoReleaseMin,
+    )
+
     /** Sıcaklık yalnızca bugün alındıysa ve sonlu bir sayıysa geçerli; eski gün değeri hedefi etkilemez. */
     fun tempToday(today: LocalDate): Double? = tempC?.takeIf { it.isFinite() && tempDay == today.toString() }
 
@@ -197,6 +222,13 @@ data class Settings(
             maxHints = maxHints.coerceIn(1, 10),
             networkTimeoutSec = networkTimeoutSec.coerceIn(3, 30),
             backgroundWeatherTimeoutSec = backgroundWeatherTimeoutSec.coerceIn(3, 30),
+            lockFirstMin = lockFirstMin.coerceIn(15, 720),
+            lockSecondMin = lockSecondMin.coerceIn(15, 720),
+            lockRepeatMin = lockRepeatMin.coerceIn(15, 720),
+            lockMaxPerDay = lockMaxPerDay.coerceIn(1, 12),
+            lockSnoozeMin = lockSnoozeMin.coerceIn(1, 60),
+            lockMaxSnoozePerDay = lockMaxSnoozePerDay.coerceIn(0, 5),
+            lockAutoReleaseMin = lockAutoReleaseMin.coerceIn(1, 15),
         )
     }
 }
@@ -250,6 +282,14 @@ class SettingsStore(private val context: Context) {
             p[MAX_HINTS_KEY] = s.maxHints
             p[NETWORK_TIMEOUT] = s.networkTimeoutSec
             p[BG_WEATHER_TIMEOUT] = s.backgroundWeatherTimeoutSec
+            p[LOCK_MODE] = s.lockMode.name
+            p[LOCK_FIRST] = s.lockFirstMin
+            p[LOCK_SECOND] = s.lockSecondMin
+            p[LOCK_REPEAT] = s.lockRepeatMin
+            p[LOCK_MAX_PER_DAY] = s.lockMaxPerDay
+            p[LOCK_SNOOZE] = s.lockSnoozeMin
+            p[LOCK_MAX_SNOOZE] = s.lockMaxSnoozePerDay
+            p[LOCK_AUTO_RELEASE] = s.lockAutoReleaseMin
             p.putOrRemove(GOAL, s.goalOverrideMl)
             p.putOrRemove(CITY, s.city)
             p.putOrRemove(LAT, s.lat)
@@ -263,8 +303,10 @@ class SettingsStore(private val context: Context) {
     suspend fun resetToDefaults(keepOnboarded: Boolean = true) {
         val defaults = Settings(onboarded = keepOnboarded)
         context.store.edit { p ->
+            val lockState = p.toLockState() // çalışma durumu ayar değil; sıfırlama günlük kotayı açmasın
             p.clear()
             p[ONBOARDED] = defaults.onboarded
+            p.putLockState(lockState)
         }
         save(defaults)
     }
@@ -285,6 +327,46 @@ class SettingsStore(private val context: Context) {
             it[TEMP_DAY] = day
         }
     }
+
+    /** Bugünün Su Kilidi çalışma durumu; gün ya da son kayıt değişmişse normalleştirilmiş hâli (yazmaz). */
+    suspend fun lockState(today: LocalDate, lastIntakeMs: Long?): LockState =
+        context.store.data.first().toLockState().normalized(today, lastIntakeMs)
+
+    /**
+     * Çalışma durumunu tek DataStore işleminde okuyup günceller: gün/son kayıt normalleştirmesi ve [block] aynı
+     * atomik adımdadır, yinelenen tetikler yarışamaz. [block] null dönerse yalnızca normalleştirilmiş durum yazılır.
+     */
+    suspend fun updateLockState(today: LocalDate, lastIntakeMs: Long?, block: (LockState) -> LockState?): LockState? {
+        var applied: LockState? = null
+        context.store.edit { p ->
+            val cur = p.toLockState().normalized(today, lastIntakeMs)
+            applied = block(cur)
+            p.putLockState(applied ?: cur)
+        }
+        return applied
+    }
+
+    private fun androidx.datastore.preferences.core.MutablePreferences.putLockState(st: LockState) {
+        if (st.day.isEmpty()) {
+            remove(LOCK_DAY)
+        } else {
+            this[LOCK_DAY] = st.day
+        }
+        this[LOCK_SHOWN] = st.shown
+        this[LOCK_TIER] = st.tier
+        this[LOCK_SNOOZE_COUNT] = st.snoozeCount
+        putOrRemove(LOCK_TIER_REF, st.tierRefMs)
+        putOrRemove(LOCK_SNOOZE_UNTIL, st.snoozeUntilMs)
+    }
+
+    private fun Preferences.toLockState() = LockState(
+        day = this[LOCK_DAY] ?: "",
+        shown = (this[LOCK_SHOWN] ?: 0).coerceAtLeast(0),
+        tier = (this[LOCK_TIER] ?: 0).coerceAtLeast(0),
+        tierRefMs = this[LOCK_TIER_REF],
+        snoozeCount = (this[LOCK_SNOOZE_COUNT] ?: 0).coerceAtLeast(0),
+        snoozeUntilMs = this[LOCK_SNOOZE_UNTIL],
+    )
 
     private fun <T> androidx.datastore.preferences.core.MutablePreferences.putOrRemove(
         key: Preferences.Key<T>,
@@ -345,6 +427,14 @@ class SettingsStore(private val context: Context) {
             maxHints = this[MAX_HINTS_KEY]?.takeIf { it in 1..10 } ?: d.maxHints,
             networkTimeoutSec = this[NETWORK_TIMEOUT]?.takeIf { it in 3..30 } ?: d.networkTimeoutSec,
             backgroundWeatherTimeoutSec = this[BG_WEATHER_TIMEOUT]?.takeIf { it in 3..30 } ?: d.backgroundWeatherTimeoutSec,
+            lockMode = this[LOCK_MODE]?.let { runCatching { LockMode.valueOf(it) }.getOrNull() } ?: d.lockMode,
+            lockFirstMin = this[LOCK_FIRST]?.takeIf { it in 15..720 } ?: d.lockFirstMin,
+            lockSecondMin = this[LOCK_SECOND]?.takeIf { it in 15..720 } ?: d.lockSecondMin,
+            lockRepeatMin = this[LOCK_REPEAT]?.takeIf { it in 15..720 } ?: d.lockRepeatMin,
+            lockMaxPerDay = this[LOCK_MAX_PER_DAY]?.takeIf { it in 1..12 } ?: d.lockMaxPerDay,
+            lockSnoozeMin = this[LOCK_SNOOZE]?.takeIf { it in 1..60 } ?: d.lockSnoozeMin,
+            lockMaxSnoozePerDay = this[LOCK_MAX_SNOOZE]?.takeIf { it in 0..5 } ?: d.lockMaxSnoozePerDay,
+            lockAutoReleaseMin = this[LOCK_AUTO_RELEASE]?.takeIf { it in 1..15 } ?: d.lockAutoReleaseMin,
         )
     }
 
@@ -398,5 +488,21 @@ class SettingsStore(private val context: Context) {
         val MAX_HINTS_KEY = intPreferencesKey("max_hints")
         val NETWORK_TIMEOUT = intPreferencesKey("network_timeout_sec")
         val BG_WEATHER_TIMEOUT = intPreferencesKey("bg_weather_timeout_sec")
+        val LOCK_MODE = stringPreferencesKey("lock_mode")
+        val LOCK_FIRST = intPreferencesKey("lock_first_min")
+        val LOCK_SECOND = intPreferencesKey("lock_second_min")
+        val LOCK_REPEAT = intPreferencesKey("lock_repeat_min")
+        val LOCK_MAX_PER_DAY = intPreferencesKey("lock_max_per_day")
+        val LOCK_SNOOZE = intPreferencesKey("lock_snooze_min")
+        val LOCK_MAX_SNOOZE = intPreferencesKey("lock_max_snooze_per_day")
+        val LOCK_AUTO_RELEASE = intPreferencesKey("lock_auto_release_min")
+
+        // Çalışma durumu: Settings'e ve yedeğe girmez.
+        val LOCK_DAY = stringPreferencesKey("lock_day")
+        val LOCK_SHOWN = intPreferencesKey("lock_shown_count")
+        val LOCK_TIER = intPreferencesKey("lock_tier_count")
+        val LOCK_TIER_REF = longPreferencesKey("lock_tier_ref_ms")
+        val LOCK_SNOOZE_COUNT = intPreferencesKey("lock_snooze_count")
+        val LOCK_SNOOZE_UNTIL = longPreferencesKey("lock_snooze_until_ms")
     }
 }

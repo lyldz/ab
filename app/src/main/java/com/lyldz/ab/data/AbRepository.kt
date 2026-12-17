@@ -1,6 +1,12 @@
 package com.lyldz.ab.data
 
 import com.lyldz.ab.core.DayStat
+import com.lyldz.ab.core.LockFire
+import com.lyldz.ab.core.LockMode
+import com.lyldz.ab.core.LockState
+import com.lyldz.ab.core.applyLockFire
+import com.lyldz.ab.core.applyLockSnooze
+import com.lyldz.ab.core.lockReferenceMs
 import com.lyldz.ab.core.AppZone
 import com.lyldz.ab.core.buildDayStats
 import com.lyldz.ab.core.canAdd
@@ -227,6 +233,49 @@ class AbRepository(
         val parsedDay = runCatching { LocalDate.parse(day) }.getOrNull() ?: return
         val s = store.flow.first()
         if (s.onboarded) recordGoal(parsedDay, s.goalMl(parsedDay))
+    }
+
+    /** Su Kilidi girdileri: bugünün ayarı, toplamı, hedefi ve son su kaydı; kilit kapalı ya da kurulum yoksa null. */
+    private class LockInputs(val settings: Settings, val day: LocalDate, val goalReached: Boolean, val lastIntakeMs: Long?)
+
+    private suspend fun lockInputs(nowMs: Long, zone: ZoneId): LockInputs? {
+        val day = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val t = today(day).first()
+        if (!t.settings.onboarded || t.settings.lockMode == LockMode.OFF) return null
+        // son kayıt zamanı (atMs): geriye dönük eklenen kayıt id'si büyük olsa da sayılmaz
+        return LockInputs(t.settings, day, t.drankMl >= t.goalMl, t.entries.maxOfOrNull { it.atMs })
+    }
+
+    private fun LockInputs.nextAt(nowMs: Long, zone: ZoneId, st: LockState): Long? = com.lyldz.ab.core.nextLockAtMs(
+        nowMs, zone, settings.windowStartMin, settings.windowEndMin, lastIntakeMs, st.shown, st.snoozeUntilMs,
+        goalReached, settings.lockPolicy(), st.tier,
+    )
+
+    /** Sıradaki kilit zamanı; mod kapalıysa, hedef dolduysa, aralık bittiyse ya da günlük sınıra ulaşıldıysa null. */
+    suspend fun nextLockAtMs(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = zone()): Long? {
+        val i = lockInputs(nowMs, zone) ?: return null
+        return i.nextAt(nowMs, zone, store.lockState(i.day, i.lastIntakeMs))
+    }
+
+    /**
+     * Kilit alarmı teslim edildiğinde: güncel veriyle zamanı gelmiş mi doğrular, geçerliyse kota ve kademeyi tek
+     * atomik adımda işler. Yinelenen, erken ya da hedef dolduktan sonra gelen alarm null döner ve kota harcamaz.
+     */
+    suspend fun consumeLockFire(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = zone()): LockFire? {
+        val i = lockInputs(nowMs, zone) ?: return null
+        val policy = i.settings.lockPolicy()
+        val ref = lockReferenceMs(nowMs, zone, i.settings.windowStartMin, i.lastIntakeMs)
+        val after = store.updateLockState(i.day, i.lastIntakeMs) { st ->
+            applyLockFire(st, i.nextAt(nowMs, zone, st), nowMs, ref, policy)
+        } ?: return null
+        return LockFire(i.settings.lockMode, after.tier, after.shown, policy)
+    }
+
+    /** Erteleme hakkı varsa sayacı artırıp aynı kilidi ertele süresi sonrasına ayarlar; hak yoksa false. */
+    suspend fun snoozeLock(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = zone()): Boolean {
+        val i = lockInputs(nowMs, zone) ?: return false
+        val policy = i.settings.lockPolicy()
+        return store.updateLockState(i.day, i.lastIntakeMs) { applyLockSnooze(it, nowMs, policy) } != null
     }
 
     private fun minuteOfDay(ms: Long, zone: ZoneId): Int =
