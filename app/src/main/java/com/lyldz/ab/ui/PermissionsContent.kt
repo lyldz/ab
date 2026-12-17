@@ -123,7 +123,7 @@ fun PermissionsContent() {
 }
 
 @Composable
-private fun PermissionRow(label: String, on: Boolean, onOpen: () -> Unit) {
+internal fun PermissionRow(label: String, on: Boolean, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)

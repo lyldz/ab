@@ -278,6 +278,12 @@ class AbRepository(
         return store.updateLockState(i.day, i.lastIntakeMs) { applyLockSnooze(it, nowMs, policy) } != null
     }
 
+    /** Bugün kullanılan erteleme sayısı; Su Kilidi ekranı hakkın bitip bitmediğini bundan gösterir. */
+    suspend fun lockSnoozeCount(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = zone()): Int {
+        val day = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        return store.lockState(day, today(day).first().entries.maxOfOrNull { it.atMs }).snoozeCount
+    }
+
     private fun minuteOfDay(ms: Long, zone: ZoneId): Int =
         Instant.ofEpochMilli(ms).atZone(zone).let { it.hour * 60 + it.minute }
 

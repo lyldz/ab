@@ -31,6 +31,7 @@ const val SOURCE_APP = 0
 const val SOURCE_NOTIFICATION = 1
 const val SOURCE_WIDGET = 2
 const val SOURCE_TILE = 3
+const val SOURCE_LOCK = 4
 
 const val BEVERAGE_WATER = 0
 const val BEVERAGE_TEA = 1

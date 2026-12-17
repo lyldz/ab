@@ -1,6 +1,8 @@
 package com.lyldz.ab
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import androidx.room.Room
 import com.lyldz.ab.data.AbDb
 import com.lyldz.ab.data.BackupData
@@ -13,6 +15,7 @@ import com.lyldz.ab.data.AbRepository
 import com.lyldz.ab.data.ADD_OVER_CAP
 import com.lyldz.ab.data.WriteResult
 import com.lyldz.ab.data.SettingsStore
+import com.lyldz.ab.notify.FullScreenLockPresenter
 import com.lyldz.ab.notify.Notifier
 import com.lyldz.ab.notify.Reminders
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +36,12 @@ class AbApp : Application() {
             .build()
         AbRepository(db.intake(), SettingsStore(this), { AppZone.current() })
     }
-    val reminders: Reminders by lazy { Reminders(this, repo) }
+    val reminders: Reminders by lazy { Reminders(this, repo, FullScreenLockPresenter(repo, ::isForeground)) }
+
+    private var startedActivities = 0
+
+    /** Ön planda görünür bir Activity var mı; Su Kilidi bu durumda tam ekran yerine heads-up kullanır. */
+    fun isForeground(): Boolean = startedActivities > 0
 
     /**
      * Uygulama, bildirim, widget ve Tile aynı yolu kullanır: değişiklikten sonra alarmı ve widget'ı tazele,
@@ -105,5 +113,14 @@ class AbApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.createChannel(this) // izinden önce oluşturulur
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) { startedActivities++ }
+            override fun onActivityStopped(activity: Activity) { startedActivities = (startedActivities - 1).coerceAtLeast(0) }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
     }
 }

@@ -79,6 +79,7 @@
 
 ## 4. İleride Eklenecek Özellikler (Roadmap)
 1. **v0.4.0 · Pınar (tamamlandı):** İsteğe bağlı içecek türleri (`v0.4.0` yayını, PR #83). Hidrasyon katsayısı uygulanmaz; yeni özellik fikirleri için kararlar `docs/DECISIONS.md`'ye kaydedilmelidir.
+1b. **Su Kilidi 2/3 (özellik dalında):** Tam ekran "Su zamanı" uyarısı (`ui/LockActivity`, `water_lock` kanalı, `SOURCE_LOCK = 4`), Ayarlar'da mod/izin sihirbazı (`ui/LockSetupSection`) ve görüşme sırasında harcamadan yeniden planlama (`Reminders.onLockFire`). Yalnızca yumuşak kademe; 3/3 overlay kapsam dışıdır.
 2. **Akıllı Geri Çekilme:** Göz ardı edilen bildirimlerde otomatik sıklık azaltma.
 3. **Ekosistem:** Health Connect ve Wear OS entegrasyonu (sıfır izleme ilkesinden ödün vermeden).
 
