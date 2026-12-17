@@ -2,6 +2,7 @@ package com.lyldz.ab.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -19,10 +20,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lyldz.ab.AbApp
+import com.lyldz.ab.MainActivity
 import com.lyldz.ab.R
 import com.lyldz.ab.core.canSnooze
 import com.lyldz.ab.data.AbRepository
@@ -50,6 +58,19 @@ import kotlinx.coroutines.launch
 
 /** Test kilidi: ekran açılır ama su kaydı, sayaç ve alarm değişmez. */
 const val EXTRA_LOCK_TEST = "lock_test"
+
+/** Acil arama: çeviriciyi 112 ile açar; bulunamazsa sessizce vazgeçer (kilit yine de kalkar). */
+internal fun dialEmergency(ctx: Context) {
+    runCatching {
+        ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { Log.e("ab", "emergency dial failed", it) }
+}
+
+internal fun openMainApp(ctx: Context) {
+    runCatching {
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { Log.e("ab", "open app failed", it) }
+}
 
 /** "Su zamanı" tam ekran uyarısı (Su Kilidi yumuşak kademesi). Kilit ekranının üstünde açılır. */
 class LockActivity : ComponentActivity() {
@@ -77,14 +98,23 @@ class LockActivity : ComponentActivity() {
                 val s = t.settings
                 val policy = s.lockPolicy()
                 AbTheme(s.themeMode) {
-                    LockScreen(
+                    LockContent(
                         t = t,
                         canSnooze = canSnooze(used, policy),
                         snoozeMin = policy.snoozeMin,
-                        autoReleaseMin = policy.autoReleaseMin,
+                        autoReleaseMs = policy.autoReleaseMin * 60_000L,
                         onDrink = { finishWith(app) { it.addWater(s.cupMl, SOURCE_LOCK) } },
                         onSnooze = { finishWith(app) { a -> if (a.repo.snoozeLock()) a.reminders.reschedule() } },
                         onDismiss = { finishWith(app) { it.reminders.reschedule() } },
+                        onEmergency = {
+                            dialEmergency(this@LockActivity)
+                            finishWith(app) { it.reminders.reschedule() }
+                        },
+                        onDisableToday = { finishWith(app) { a -> a.repo.disableLockToday(); a.reminders.reschedule() } },
+                        onOpenApp = {
+                            openMainApp(this@LockActivity)
+                            finishWith(app) { it.reminders.reschedule() }
+                        },
                     )
                 }
             }
@@ -128,23 +158,38 @@ class LockActivity : ComponentActivity() {
     }
 }
 
+/**
+ * "Su zamanı" içeriği; [LockActivity] ve sert kilit katmanı ([com.lyldz.ab.notify.LockOverlayService]) paylaşır.
+ * [autoReleaseMs] null ise otomatik bırakmayı çağıran yönetir (katman, ekran kapanınca süreyi durdurur).
+ */
 @Composable
-internal fun LockScreen(
+internal fun LockContent(
     t: AbRepository.Today,
     canSnooze: Boolean,
     snoozeMin: Int,
-    autoReleaseMin: Int,
+    autoReleaseMs: Long?,
     onDrink: () -> Unit,
     onSnooze: () -> Unit,
     onDismiss: () -> Unit,
+    onEmergency: () -> Unit,
+    onDisableToday: () -> Unit,
+    onOpenApp: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val unit = t.settings.unit
     val since = remember(t.entries) { lockSinceText(ctx, t.entries.maxOfOrNull { it.atMs }, System.currentTimeMillis()) }
-    LaunchedEffect(autoReleaseMin) {
-        delay(autoReleaseMin * 60_000L)
-        onDismiss()
+    val drinkFocus = remember { FocusRequester() }
+    var confirmingDisable by remember { mutableStateOf(false) }
+    if (autoReleaseMs != null) {
+        LaunchedEffect(autoReleaseMs) {
+            delay(autoReleaseMs)
+            onDismiss()
+        }
     }
+    LaunchedEffect(Unit) { runCatching { drinkFocus.requestFocus() } }
+    val emergencyDesc = stringResource(R.string.lock_emergency_desc)
+    val disableDesc = stringResource(R.string.lock_disable_today_desc)
+    val openAppDesc = stringResource(R.string.lock_open_app_desc)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -164,7 +209,7 @@ internal fun LockScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onDrink, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Button(onClick = onDrink, Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(drinkFocus)) {
                 Text(stringResource(R.string.lock_drink, fmtVol(t.settings.cupMl, unit)))
             }
             if (canSnooze) {
@@ -184,6 +229,33 @@ internal fun LockScreen(
             OutlinedButton(onClick = onDismiss, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.lock_dismiss))
             }
+            OutlinedButton(
+                onClick = onEmergency,
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = emergencyDesc },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(R.string.lock_emergency)) }
+            if (confirmingDisable) {
+                Text(
+                    stringResource(R.string.lock_disable_today_confirm),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+                Button(onClick = onDisableToday, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.lock_disable_today_yes))
+                }
+                TextButton(onClick = { confirmingDisable = false }, Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.lock_disable_today_cancel))
+                }
+            } else {
+                TextButton(
+                    onClick = { confirmingDisable = true },
+                    Modifier.heightIn(min = 48.dp).semantics { contentDescription = disableDesc },
+                ) { Text(stringResource(R.string.lock_disable_today)) }
+            }
+            TextButton(
+                onClick = onOpenApp,
+                Modifier.heightIn(min = 48.dp).semantics { contentDescription = openAppDesc },
+            ) { Text(stringResource(R.string.lock_open_app)) }
             Text(
                 stringResource(R.string.lock_medical_note),
                 style = MaterialTheme.typography.bodySmall,

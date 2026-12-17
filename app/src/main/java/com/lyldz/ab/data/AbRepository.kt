@@ -278,6 +278,14 @@ class AbRepository(
         return store.updateLockState(i.day, i.lastIntakeMs) { applyLockSnooze(it, nowMs, policy) } != null
     }
 
+    /** "Kilidi bugünlük kapat": yalnızca günlük kilit sayacını üst sınıra çeker; gün değişince kendiliğinden sıfırlanır. */
+    suspend fun disableLockToday(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = zone()): Boolean {
+        val i = lockInputs(nowMs, zone) ?: return false
+        val max = i.settings.lockPolicy().maxPerDay
+        store.updateLockState(i.day, i.lastIntakeMs) { it.copy(shown = maxOf(it.shown, max), snoozeUntilMs = null) }
+        return true
+    }
+
     /** Bugün kullanılan erteleme sayısı; Su Kilidi ekranı hakkın bitip bitmediğini bundan gösterir. */
     suspend fun lockSnoozeCount(nowMs: Long = System.currentTimeMillis(), zone: ZoneId = zone()): Int {
         val day = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()

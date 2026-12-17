@@ -52,6 +52,16 @@ class LockRepositoryTest {
         assertEquals(0, store.lockState(d, null).shown)
     }
 
+    @Test fun disableLockTodayExhaustsQuotaOnlyForToday() = runBlocking {
+        val d = LocalDate.of(2031, 2, 10)
+        assertNotNull(repo.nextLockAtMs(at(d, 10), zone))
+        assertTrue(repo.disableLockToday(at(d, 10), zone))
+        assertEquals(6, store.lockState(d, null).shown)
+        assertNull(repo.nextLockAtMs(at(d, 10), zone))
+        assertNull(repo.consumeLockFire(at(d, 12), zone))
+        assertNotNull(repo.nextLockAtMs(at(d.plusDays(1), 10), zone)) // ertesi gün sıfırlanır
+    }
+
     @Test fun duplicateDeliveryConsumesQuotaOnce() = runBlocking {
         val d = LocalDate.of(2031, 2, 3)
         val now = at(d, 10, 0)

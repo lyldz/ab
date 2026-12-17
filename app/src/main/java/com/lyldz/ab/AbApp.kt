@@ -36,7 +36,8 @@ class AbApp : Application() {
             .build()
         AbRepository(db.intake(), SettingsStore(this), { AppZone.current() })
     }
-    val reminders: Reminders by lazy { Reminders(this, repo, FullScreenLockPresenter(repo, ::isForeground)) }
+    val lockPresenter: FullScreenLockPresenter by lazy { FullScreenLockPresenter(repo, ::isForeground) }
+    val reminders: Reminders by lazy { Reminders(this, repo, lockPresenter) }
 
     private var startedActivities = 0
 

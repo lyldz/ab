@@ -14,15 +14,18 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,6 +38,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.lyldz.ab.R
 import com.lyldz.ab.core.LockMode
 import com.lyldz.ab.core.LockPolicy
+import com.lyldz.ab.data.hasUsageAccess
 import com.lyldz.ab.notify.Notifier
 import com.lyldz.ab.ui.theme.Ab
 import java.util.Locale
@@ -46,8 +50,8 @@ internal fun needsAutostartHint(manufacturer: String): Boolean =
     manufacturer.lowercase(Locale.ROOT) in BRANDS_WITH_AUTOSTART
 
 /**
- * Ayarlar → "Su Kilidi": mod anahtarı (Kapalı / Tam ekran), süre ve hak ayarları, izin durumları ve test kilidi.
- * [LockMode.OVERLAY] bu aşamada seçenek olarak sunulmaz; mevcut değer varsa "Tam ekran" seçili görünür ve korunur.
+ * Ayarlar → "Su Kilidi": mod anahtarı (Kapalı / Tam ekran / Sert kilit), süre ve hak ayarları, izin durumları,
+ * sert kilit için beyaz liste ve test kilidi. Sert kilit seçilirken uyarı diyaloğu onay ister.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -56,6 +60,8 @@ fun LockSetupSection(
     onMode: (LockMode) -> Unit,
     policy: LockPolicy,
     onPolicy: (LockPolicy) -> Unit,
+    whitelist: Set<String>,
+    onWhitelist: (Set<String>) -> Unit,
 ) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -66,6 +72,9 @@ fun LockSetupSection(
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
     val on = mode != LockMode.OFF
+    val overlayMode = mode == LockMode.OVERLAY
+    var confirmOverlay by remember { mutableStateOf(false) }
+    var editWhitelist by remember { mutableStateOf(false) }
     val notifOn = remember(tick) { Notifier.hasPermission(ctx) }
     val exactApplicable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val exactOn = remember(tick) {
@@ -74,6 +83,8 @@ fun LockSetupSection(
     }
     val fullScreenApplicable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
     val fullScreenOn = remember(tick) { Notifier.canUseFullScreenIntent(ctx) }
+    val overlayOn = remember(tick) { runCatching { AndroidSettings.canDrawOverlays(ctx) }.getOrDefault(false) }
+    val usageOn = remember(tick) { hasUsageAccess(ctx) }
 
     val appDetails = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
     fun open(intent: Intent) {
@@ -89,9 +100,28 @@ fun LockSetupSection(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FilterChip(selected = !on, onClick = { onMode(LockMode.OFF) }, label = { Text(stringResource(R.string.lock_mode_off)) })
         FilterChip(
-            selected = on,
-            onClick = { if (!on) onMode(LockMode.FULLSCREEN) },
+            selected = mode == LockMode.FULLSCREEN,
+            onClick = { onMode(LockMode.FULLSCREEN) },
             label = { Text(stringResource(R.string.lock_mode_fullscreen)) },
+        )
+        FilterChip(
+            selected = overlayMode,
+            onClick = { if (!overlayMode) confirmOverlay = true },
+            label = { Text(stringResource(R.string.lock_mode_overlay)) },
+        )
+    }
+    if (confirmOverlay) {
+        AlertDialog(
+            onDismissRequest = { confirmOverlay = false },
+            title = { Text(stringResource(R.string.lock_overlay_dialog_title)) },
+            text = { Text(stringResource(R.string.lock_overlay_dialog_body, policy.autoReleaseMin)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmOverlay = false
+                    onMode(LockMode.OVERLAY)
+                }) { Text(stringResource(R.string.lock_overlay_dialog_yes)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmOverlay = false }) { Text(stringResource(R.string.lock_overlay_dialog_no)) } },
         )
     }
     if (!on) return
@@ -126,6 +156,27 @@ fun LockSetupSection(
     }
     if (!notifOn || !exactOn || !fullScreenOn) {
         Text(stringResource(R.string.lock_perm_missing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+    }
+    if (overlayMode) {
+        PermissionRow(stringResource(R.string.lock_perm_overlay), overlayOn) {
+            open(Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+        }
+        if (!overlayOn) {
+            Text(stringResource(R.string.lock_overlay_fallback), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+        }
+        PermissionRow(stringResource(R.string.lock_perm_usage), usageOn) { open(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        if (!usageOn) {
+            Text(stringResource(R.string.lock_usage_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+        }
+        SettingLabel(stringResource(R.string.lock_whitelist_title), stringResource(R.string.lock_whitelist_desc))
+        OutlinedButton(
+            onClick = { editWhitelist = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.lock_whitelist_edit, whitelist.size)) }
+        Text(stringResource(R.string.lock_whitelist_nav), style = MaterialTheme.typography.bodySmall, color = Ab.muted)
+        if (editWhitelist) {
+            LockWhitelistDialog(selected = whitelist, onChange = onWhitelist, onDone = { editWhitelist = false })
+        }
     }
     BatteryTipSection()
     Text(

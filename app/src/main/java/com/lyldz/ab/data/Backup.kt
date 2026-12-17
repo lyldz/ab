@@ -7,6 +7,7 @@ import com.lyldz.ab.core.MAX_WEIGHT_KG
 import com.lyldz.ab.core.MIN_MANUAL_GOAL_ML
 import com.lyldz.ab.core.MIN_WEIGHT_KG
 import com.lyldz.ab.core.isValidCupMl
+import com.lyldz.ab.core.sanitizeWhitelist
 import com.lyldz.ab.ui.DropletStyle
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,6 +74,7 @@ object Backup {
             .put("lockSnoozeMin", s.lockSnoozeMin)
             .put("lockMaxSnoozePerDay", s.lockMaxSnoozePerDay)
             .put("lockAutoReleaseMin", s.lockAutoReleaseMin)
+            .put("lockWhitelist", JSONArray(sanitizeWhitelist(s.lockWhitelist).toList()))
         s.customReminderIntervalMin?.let { settings.put("customReminderIntervalMin", it) }
         s.goalOverrideMl?.let { settings.put("goalOverrideMl", it) }
         s.city?.let { settings.put("city", it) }
@@ -154,6 +156,7 @@ object Backup {
             lockSnoozeMin = so.optInt("lockSnoozeMin", def.lockSnoozeMin).takeIf { it in 1..60 } ?: def.lockSnoozeMin,
             lockMaxSnoozePerDay = so.optInt("lockMaxSnoozePerDay", def.lockMaxSnoozePerDay).takeIf { it in 0..5 } ?: def.lockMaxSnoozePerDay,
             lockAutoReleaseMin = so.optInt("lockAutoReleaseMin", def.lockAutoReleaseMin).takeIf { it in 1..15 } ?: def.lockAutoReleaseMin,
+            lockWhitelist = parseWhitelist(so.optJSONArray("lockWhitelist")),
             onboarded = true,
         )
         val intakes = mutableListOf<Intake>()
@@ -182,4 +185,10 @@ object Backup {
         }
         BackupData(intakes, goals, settings)
     }.getOrNull()
+}
+
+/** Eski yedekte alan yoksa ya da dizi bozuksa boş liste; geçersiz paket adları ve fazlalık atılır. */
+private fun parseWhitelist(a: JSONArray?): Set<String> {
+    if (a == null) return emptySet()
+    return sanitizeWhitelist((0 until a.length()).map { a.optString(it, "") })
 }

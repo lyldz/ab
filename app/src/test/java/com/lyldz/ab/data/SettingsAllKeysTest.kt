@@ -17,7 +17,7 @@ class SettingsAllKeysTest {
     @Test fun everyFieldIsCoveredByThisSuite() {
         // Yeni bir alan eklenirse bu sayı ve aşağıdaki testler birlikte güncellenmeli.
         val fields = Settings::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(57, fields.size)
+        assertEquals(58, fields.size)
     }
 
     @Test fun newSettingsDefaultToTheOldHardcodedValues() {
@@ -142,6 +142,20 @@ class SettingsAllKeysTest {
         for (k in listOf("lock_day", "lock_shown_count", "lock_snooze_count", "lock_snooze_until_ms", "lock_tier_count", "lock_tier_ref_ms")) {
             assertFalse(k, json.contains(k)) // çalışma durumu yedeğe girmez
         }
+    }
+
+    @Test fun lockWhitelistSanitizesAndSurvivesBackupAndOldJson() {
+        assertTrue(def.lockWhitelist.isEmpty())
+        val many = (1..80).map { "com.app.n%02d".format(it) }.toSet() + setOf("bad name", "")
+        assertEquals(50, Settings(lockWhitelist = many).sanitized().lockWhitelist.size)
+        val custom = def.copy(lockWhitelist = setOf("com.example.notes", "org.x.y"))
+        val json = Backup.toJson(BackupData(emptyList(), emptyList(), custom), "t", 1L)
+        assertEquals(setOf("com.example.notes", "org.x.y"), Backup.parse(json)!!.settings.lockWhitelist)
+        val old = """{"format":"ab-backup","version":1,"settings":{"weightKg":80},"intakes":[],"goals":[]}"""
+        assertTrue(Backup.parse(old)!!.settings.lockWhitelist.isEmpty())
+        val bad = """{"format":"ab-backup","version":1,"settings":{"lockWhitelist":["com.ok.app",5,null,"no spaces here",{"a":1}]},"intakes":[],"goals":[]}"""
+        assertEquals(setOf("com.ok.app"), Backup.parse(bad)!!.settings.lockWhitelist)
+        assertTrue(Backup.parse("""{"format":"ab-backup","version":1,"settings":{"lockWhitelist":"oops"}}""")!!.settings.lockWhitelist.isEmpty())
     }
 
     @Test fun oldBackupWithoutLockFieldsOpensWithLockDefaults() {
