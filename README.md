@@ -90,7 +90,6 @@ Konum izni isteğe bağlıdır; şehri elle de seçebilirsin. Yedek dosyasında 
 | Veri | Room 2.8.5 (KSP), DataStore Preferences 1.1.1 |
 | Widget | Jetpack Glance 1.1.0 |
 | Arka plan | `AlarmManager`, `BroadcastReceiver`, `TileService` |
-| Test | JUnit 4, Robolectric 4.13, Compose UI test |
 | Derleme ve CI | Gradle 8.14.3, Android Gradle Plugin 8.7.3, GitHub Actions |
 
 Tek `app` modülü vardır. Bağımlılıklar `AbApp` üzerinden elle kurulur; su ekleme yolları aynı depo katmanında birleşir.
