@@ -194,7 +194,7 @@ Uygulamanın `.env` dosyasına veya API anahtarına ihtiyacı yoktur. Aşağıda
 ## Kullanım ve yapılandırma
 
 1. İlk açılışta kurulum adımlarını izle: kilo ve hareket seviyesi, kalkış/yatış saati ve bardak, izinler, özet.
-2. Alt menüdeki sekmeler: **Bugün**, **Grafikler**, **Geçmiş**, **Ayarlar**. Profil ve hedef ekranı ana ekranın sağ üstündedir.
+2. Dar ekranda alt menüden **Geçmiş**, **Bugün** ve **Ayarlar**'a git; **Grafikler**'i Geçmiş içindeki seçimden aç. Geniş ekranda bu alanlar yan yana gösterilir; profil ana ekranın sağ üstündedir.
 3. İstersen ana ekrana ab widget'ını, Hızlı Ayarlar paneline "Su ekle" kutucuğunu ekle.
 
 Ayarlar beş grupta toplanır: hedef ve gün düzeni, bildirimler, bardak ve kısayollar, görünüm ve su efektleri, veri ve uygulama. Değişiklikler otomatik kaydedilir; "Varsayılanlara sıfırla" su geçmişini silmez.
