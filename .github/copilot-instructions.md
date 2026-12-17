@@ -21,7 +21,7 @@ Kodlamaya başlamadan önce issue'nun tamamını oku ve şu kurallara uy:
 
 ## 3. Kod Stili ve Dil Kuralları
 - **Kod Dili:** Değişken, fonksiyon, sınıf, dosya adları ve teknik kod içi yorumlar **İngilizce** yazılır.
-- **Kullanıcı Arayüzü (UI) Dili:** Uygulama içi metinler, hata mesajları ve kullanıcıya görünen etiketler **Türkçe** yazılır (aksi issue'da belirtilmedikçe). Mevcut metin kaynakları (`strings.xml`, `i18n` vb.) varsa sabit metin (hardcoded string) yazmak yerine bunları kullan.
+- **Kullanıcı Arayüzü (UI) Dili:** Uygulama içi metinler, hata mesajları ve etiketler `app/src/main/res/values/strings.xml` içinde İngilizce, `app/src/main/res/values-tr/strings.xml` içinde Türkçe yazılır (aksi issue'da belirtilmedikçe). Mevcut metin kaynakları (`strings.xml`, `i18n` vb.) varsa sabit metin (hardcoded string) yazmak yerine bunları kullan.
 - **Mevcut Desene Uyum:** Yeni bir mimari yaklaşım getirmek yerine dosyanın ve projenin mevcut adlandırma, durum yönetimi (state management) ve stil alışkanlıklarını koru.
 - **Hata ve Uç Durum Yönetimi:** Boş veri, `null`, ağ kopması ve geçersiz kullanıcı girdisi gibi uç durumları sessizce yutma; güvenli varsayılanlarla veya anlamlı hata yakalama ile yönet.
 - **Ölü Kod Bırakma:** Kullanılmayan import, yorum satırına alınmış eski kod bloğu veya geçici debug logları bırakma.
