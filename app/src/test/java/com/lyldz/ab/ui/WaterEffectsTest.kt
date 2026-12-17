@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-
+import kotlin.math.PI
 class WaterEffectsTest {
     @Test fun waveAmplitude_offIsFlat() {
         assertEquals(0f, waveAmplitudeTarget(false), 0f)
@@ -46,6 +46,33 @@ class WaterEffectsTest {
         assertFalse(shouldSpawnDroplet(motionEnabled = false, canAdd = true, hasCoordinates = true))
         assertFalse(shouldSpawnDroplet(motionEnabled = true, canAdd = false, hasCoordinates = true))
         assertFalse(shouldSpawnDroplet(motionEnabled = true, canAdd = true, hasCoordinates = false))
+    }
+
+    @Test fun orbVisualWaterLevel_emptyShowsBaseAndKeepsRealLevels() {
+        assertEquals(EMPTY_ORB_BASE_LEVEL, orbVisualWaterLevel(0f), 0f)
+        assertEquals(EMPTY_ORB_BASE_LEVEL, orbVisualWaterLevel(-0.3f), 0f)
+        assertEquals(0.5f, orbVisualWaterLevel(0.5f), 0f)
+        assertEquals(1f, orbVisualWaterLevel(1f), 0f)
+        assertEquals(1f, orbVisualWaterLevel(1.4f), 0f)
+    }
+
+    @Test fun orbSway_zeroGainIsFlat() {
+        val offset = orbSwayOffset(swayPhase = 1.2f, waveGain = 0f, amplitudePx = 5f)
+        assertEquals(0f, offset, 0f)
+        assertEquals(0f, orbSwayTilt(x = 180f, centerX = 100f, innerRadius = 70f, swayOffsetPx = offset), 0f)
+    }
+
+    @Test fun orbSway_tiltIsSymmetricAndOppositeAcrossCenter() {
+        val positive = orbSwayOffset(swayPhase = (PI / 2).toFloat(), waveGain = 1f, amplitudePx = 5f)
+        val negative = orbSwayOffset(swayPhase = (3 * PI / 2).toFloat(), waveGain = 1f, amplitudePx = 5f)
+        assertEquals(5f, positive, 1e-4f)
+        assertEquals(-5f, negative, 1e-4f)
+        assertEquals(0f, orbSwayTilt(100f, 100f, 70f, positive), 1e-5f)
+        assertEquals(5f, orbSwayTilt(170f, 100f, 70f, positive), 1e-4f)
+        assertEquals(-5f, orbSwayTilt(30f, 100f, 70f, positive), 1e-4f)
+        assertEquals(-5f, orbSwayTilt(170f, 100f, 70f, negative), 1e-4f)
+        // Disk dışına taşan x değerleri uçtaki eğimle sınırlanır
+        assertEquals(5f, orbSwayTilt(400f, 100f, 70f, positive), 1e-4f)
     }
 
     @Test fun orbWaterSurfaceY_mapsFractionFromBottomToTop() {

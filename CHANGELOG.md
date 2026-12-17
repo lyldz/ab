@@ -2,6 +2,13 @@
 
 [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimi, [SemVer](https://semver.org/lang/tr/) sürümleme.
 
+## [Unreleased]
+### Added
+- `WaterOrb` boş (%0) halde de küre dibinde ince, dalgalanan bir taban su tabakası gösterir; ekrandaki `0%` ve `0 ml` metinleri değişmez.
+- Sensör kullanmadan, zaman bazlı yavaş sarkaç sallanması: su yüzeyi, parıltı çizgisi ve çift renkli orta metin maskesi aynı eğimle hizalı kalır; "Sürekli su dalgası" kapatılınca yumuşakça durur.
+### Changed
+- `docs/design/icon/svg/*` dosyaları (README logosu dahil) eski damla-A çiziminden güncel Konsept A damla-ligatür `ab` çizimine taşındı; `docs/design/icon/README.md` yeni konsepti anlatır.
+
 ## [0.5.5] - 2026-12-13
 ### Added
 - Ayarlar ekranındaki **Damla efekti stili** seçicisinin hemen altına kompakt (`92dp`) canlı önizleme kutusu eklendi: stil çipi değiştiğinde seçili uçuş + çarpma animasyonunu otomatik oynatır ve dokununca tekrar eder.

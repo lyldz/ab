@@ -46,6 +46,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 internal const val ORB_RING_INSET_DP = 7f
+private const val ORB_SWAY_AMPLITUDE_DP = 5f
 
 /** Damlacık silueti (HomeScreen yüzde simgesi ve uçan su damlası için ortak). */
 internal fun dropPath(w: Float, h: Float): Path = Path().apply {
@@ -84,10 +85,11 @@ private fun waveSurfaceY(
     amp: Float,
     freq: Float,
     off: Float,
+    sway: Float = 0f,
 ): Float {
     val span = (inner * 2f).coerceAtLeast(1f)
     val t = (x - centerX + inner) / span * 2f * PI.toFloat() * freq + phase
-    return surfaceY + off + amp * (sin(t) + 0.18f * sin(2f * t + 1.1f))
+    return surfaceY + off + orbSwayTilt(x, centerX, inner, sway) + amp * (sin(t) + 0.18f * sin(2f * t + 1.1f))
 }
 
 private fun buildWavePath(
@@ -98,13 +100,14 @@ private fun buildWavePath(
     amp: Float,
     freq: Float,
     off: Float,
+    sway: Float = 0f,
 ): Path = Path().apply {
     val wide = inner * 1.15f
     moveTo(c.x - wide, c.y + inner * 1.5f)
-    lineTo(c.x - wide, waveSurfaceY(c.x - wide, c.x, inner, surfaceY, phase, amp, freq, off))
+    lineTo(c.x - wide, waveSurfaceY(c.x - wide, c.x, inner, surfaceY, phase, amp, freq, off, sway))
     var x = c.x - wide
     while (x <= c.x + wide) {
-        lineTo(x, waveSurfaceY(x, c.x, inner, surfaceY, phase, amp, freq, off))
+        lineTo(x, waveSurfaceY(x, c.x, inner, surfaceY, phase, amp, freq, off, sway))
         x += 3f
     }
     lineTo(c.x + wide, c.y + inner * 1.5f)
@@ -115,19 +118,22 @@ private fun buildFrontWaveClipPath(
     size: Size,
     level: Float,
     phaseA: Float,
+    swayPhase: Float,
     waveGain: Float,
     ripple: Float,
     ringInsetPx: Float,
     frontAmpBasePx: Float,
+    swayAmpPx: Float,
 ): Path? {
-    if (level <= 0.001f || size.minDimension <= 0f) return null
+    if (size.minDimension <= 0f) return null
     val c = Offset(size.width / 2f, size.height / 2f)
     val outer = size.minDimension / 2f
     val inner = orbInnerRadius(outer, ringInsetPx)
     if (inner <= 0f) return null
-    val sy = orbWaterSurfaceY(c.y, inner, level)
+    val sy = orbWaterSurfaceY(c.y, inner, orbVisualWaterLevel(level))
     val k = waveGain * (1f + 0.85f * ripple)
-    return buildWavePath(c, inner, sy, phaseA, frontAmpBasePx * k, 1.4f, 0f)
+    val sway = orbSwayOffset(swayPhase, waveGain, swayAmpPx)
+    return buildWavePath(c, inner, sy, phaseA, frontAmpBasePx * k, 1.4f, 0f, sway)
 }
 
 /**
@@ -156,6 +162,7 @@ fun WaterOrb(
     val waveGain by rememberSmoothed(waveAmplitudeTarget(waveAnimation))
     val phaseA by rememberPhase(4600, enabled = waveAnimation)
     val phaseB by rememberPhase(6400, reverse = true, enabled = waveAnimation)
+    val swayPhase by rememberPhase(7200, enabled = waveAnimation)
     val ripple by rememberFillRipple(fraction, enabled = motion, lastChangeMl = lastChangeMl)
 
     val card = Ab.card
@@ -348,14 +355,15 @@ fun WaterOrb(
             val top = c.y - inner
             val bottom = c.y + inner
             clipPath(disc) {
-                if (level > 0.001f) {
-                    val sy = orbWaterSurfaceY(c.y, inner, level)
+                run {
+                    val sy = orbWaterSurfaceY(c.y, inner, orbVisualWaterLevel(level))
                     val wide = inner * 1.15f
+                    val sway = orbSwayOffset(swayPhase, waveGain, ORB_SWAY_AMPLITUDE_DP.dp.toPx())
                     fun crest(phase: Float, amp: Float, freq: Float) = Path().apply {
                         var x = c.x - wide
-                        moveTo(x, waveSurfaceY(x, c.x, inner, sy, phase, amp, freq, 0f))
+                        moveTo(x, waveSurfaceY(x, c.x, inner, sy, phase, amp, freq, 0f, sway))
                         while (x <= c.x + wide) {
-                            lineTo(x, waveSurfaceY(x, c.x, inner, sy, phase, amp, freq, 0f))
+                            lineTo(x, waveSurfaceY(x, c.x, inner, sy, phase, amp, freq, 0f, sway))
                             x += 3f
                         }
                     }
@@ -388,10 +396,10 @@ fun WaterOrb(
                         startY = gradTop,
                         endY = gradBottom,
                     )
-                    drawPath(buildWavePath(c, inner, sy, phaseB, 4.2.dp.toPx() * k, 1.0f, 4.dp.toPx()), backBrush)
+                    drawPath(buildWavePath(c, inner, sy, phaseB, 4.2.dp.toPx() * k, 1.0f, 4.dp.toPx(), sway), backBrush)
                     val frontAmp = 3.6.dp.toPx() * k
-                    drawPath(buildWavePath(c, inner, sy, phaseA, frontAmp, 1.4f, 0f), frontBrush)
-                    if (level in 0.03f..0.97f) {
+                    drawPath(buildWavePath(c, inner, sy, phaseA, frontAmp, 1.4f, 0f, sway), frontBrush)
+                    if (orbVisualWaterLevel(level) in 0.03f..0.97f) {
                         drawPath(
                             crest(phaseA, frontAmp, 1.4f),
                             Brush.horizontalGradient(
@@ -431,10 +439,12 @@ fun WaterOrb(
                         size = size,
                         level = level,
                         phaseA = phaseA,
+                        swayPhase = swayPhase,
                         waveGain = waveGain,
                         ripple = ripple,
                         ringInsetPx = ORB_RING_INSET_DP.dp.toPx(),
                         frontAmpBasePx = 3.6.dp.toPx(),
+                        swayAmpPx = ORB_SWAY_AMPLITUDE_DP.dp.toPx(),
                     )
                     if (waterClip != null) {
                         clipPath(waterClip, clipOp = ClipOp.Difference) {
@@ -459,10 +469,12 @@ fun WaterOrb(
                         size = size,
                         level = level,
                         phaseA = phaseA,
+                        swayPhase = swayPhase,
                         waveGain = waveGain,
                         ripple = ripple,
                         ringInsetPx = ORB_RING_INSET_DP.dp.toPx(),
                         frontAmpBasePx = 3.6.dp.toPx(),
+                        swayAmpPx = ORB_SWAY_AMPLITUDE_DP.dp.toPx(),
                     )
                     if (waterClip != null) {
                         clipPath(waterClip, clipOp = ClipOp.Intersect) {
