@@ -64,7 +64,7 @@
 ### Tamamlananlar
 - [x] Sabit aralıklı / dinamik miktarlı akıllı su hatırlatma motoru ve 5 adımlı kurulum sihirbazı.
 - [x] Çift katmanlı dalga animasyonlu `WaterOrb`, `ProfileScreen`, 6 kategorili / 19 dinamik kontrollü `SettingsScreen` ve varsayılanlara sıfırlama.
-- [x] Geçmiş gün su girişi ve ana ekranda aylık takvim (günlük miktar/hedef durumu, seçili gün kayıtları ve aylık özet), uygulama içi TR/EN dil seçimi ve `ml` / `fl oz` birim desteği.
+- [x] Geçmiş gün su girişi, uygulama içi TR/EN dil seçimi ve `ml` / `fl oz` birim desteği.
 - [x] Jetpack Glance widget, Hızlı Ayarlar karesi (QS Tile), isteğe bağlı `SCHEDULE_EXACT_ALARM` ve test bildirimi.
 - [x] Open-Meteo hava durumu entegrasyonu, SAF tabanlı JSON yedekleme/geri yükleme ve `.sha256` + imza doğrulamalı GitHub güncelleyici.
 - [x] 14 birim, Robolectric ve ekran görüntüsü duman testi paketi.
