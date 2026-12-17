@@ -13,7 +13,7 @@ Bu repodaki tüm issue çözümleri ve Pull Request (PR) değişiklikleri aşağ
   - `.github/workflows/` — GitHub Actions CI ve sürüm yayınlama iş akışları
 
 ## 2. Issue Sözleşmesi ve Kapsam Kuralları
-Bu repodaki issue'lar standart bir teknik reçete formatıyla açılır. Kodlamaya başlamadan önce issue'nun tamamını oku ve şu kurallara uy:
+Kodlamaya başlamadan önce issue'nun tamamını oku ve şu kurallara uy:
 1. **Planı Takip Et:** Issue içindeki **"Uygulama Planı"** adımlarını belirtilen dosya yolları üzerinde sırayla uygula.
 2. **Sınırları İhlal Etme:** **"Dokunulmaması Gereken Alanlar"** bölümünde listelenen dosya, modül ve davranışlara kesinlikle dokunma.
 3. **Gereksiz Refactor Yasağı:** İlgili issue kapsamı dışındaki dosyalarda kod temizliği, yeniden adlandırma, import sıralama veya formatlama değişikliği yapma; `git diff` yalnızca istenen değişikliği içermelidir.
