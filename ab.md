@@ -63,7 +63,7 @@ Son güncelleme: 2026-11-12 · Sürüm 0.3.3 · Testi (versionCode 303; 0.3.2 ya
 | `REQUEST_INSTALL_PACKAGES` | Uygulama içi güncelleyici APK kurulumu | Güncelle'ye basınca sistemin "bu kaynaktan yükleme" ekranı açılır |
 | `RECEIVE_BOOT_COMPLETED` | Yeniden başlatma sonrası alarmları kurmak | Sormaz (normal izin) |
 
-Kütüphanelerden birleşen normal izinler: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`. İstenmeyenler: pil muafiyeti (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), `SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM`.
+Kütüphanelerden birleşen normal izinler: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`. İstenmeyenler: pil muafiyeti (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), `USE_EXACT_ALARM`.
 
 ---
 
