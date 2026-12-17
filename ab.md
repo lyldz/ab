@@ -98,7 +98,7 @@ Tasarım kaynağı: kullanıcının `/root/ab-water-reminder/` klasörü (CLAUDE
 | `MainActivity.kt` | `AbRoot`: tema (ayara göre), sistem çubuğu stili, ilk açılışta hava + alarm + durum bildirimi; `AbContent`: onboarding ya da 3 ana hedefli duyarlı kabuk; `EXTRA_CUSTOM` |
 | `core/Hydration.kt` | Saf mantık: `Activity`, `tempExtraMl`, `baseGoalMl`, `dailyGoalMl`, `nextPlan`, `paceMl`, `roundTo10`, sabitler |
 | `core/Day.kt`, `core/Stats.kt` | Gün sınırları (yaz saati dahil), `withMinuteOfDay`; `buildDayStats`, `summarize` |
-| `data/Db.kt` | Room v3: `intake` (id, atMs, ml, source) ve `day_goal` (day, goalMl); `MIGRATION_1_2` (source sütunu), `MIGRATION_2_3` (day_goal) |
+| `data/Db.kt` | Room v4: `intake` (id, atMs, ml, source, beverage) ve `day_goal` (day, goalMl); `MIGRATION_1_2` (source sütunu), `MIGRATION_2_3` (day_goal) |
 | `data/SettingsStore.kt` | `Settings` + DataStore (weight_kg, activity, cup_ml, window_start_min, window_end_min, use_activity, use_weather, goal_override_ml, city, lat, lon, temp_c, temp_day, onboarded, last_notified_ms, name, theme_mode) |
 | `data/AbRepository.kt` | Uygulama, widget ve bildirimin ortak tek veri kapısı; `today()`, `stats(days)` akışları |
 | `data/WeatherApi.kt`, `data/Loc.kt` | Open-Meteo istemcisi ve ayrıştırıcı; yaklaşık konum |
