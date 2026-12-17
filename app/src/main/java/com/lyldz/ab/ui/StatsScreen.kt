@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,7 +36,6 @@ import com.lyldz.ab.core.summarize
 import com.lyldz.ab.ui.theme.Ab
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 
 @Composable
 fun StatsScreen(stats: List<DayStat>, days: Int, onDays: (Int) -> Unit, onBack: () -> Unit, unit: Int = UNIT_ML) {
@@ -90,7 +90,7 @@ fun StatsScreen(stats: List<DayStat>, days: Int, onDays: (Int) -> Unit, onBack: 
                     SummaryCard(
                         stringResource(R.string.stats_best),
                         fmtVol(it.ml, unit),
-                        it.day.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())),
+                        it.day.format(DateTimeFormatter.ofPattern("d MMM", LocalConfiguration.current.locales[0])),
                         Modifier.weight(1f),
                     )
                 }
@@ -106,7 +106,7 @@ fun StatsScreen(stats: List<DayStat>, days: Int, onDays: (Int) -> Unit, onBack: 
             Row(Modifier.fillMaxWidth()) {
                 stats.forEachIndexed { i, d ->
                     val label = if (days == 7) {
-                        d.day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                        d.day.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalConfiguration.current.locales[0])
                     } else if ((stats.size - 1 - i) % 5 == 0) {
                         d.day.dayOfMonth.toString()
                     } else {
