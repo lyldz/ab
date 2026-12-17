@@ -28,7 +28,7 @@ Son güncelleme: 2026-11-12. Durum: uygulama telefonda yalnızca kısmen denendi
 - [ ] Yeniden başlatma alarmlarının yalnızca hatırlatma açıkken etkinleştirilmesi (T-04)
 - [ ] ktlint + detekt, CI'da zorunlu (T-10)
 - [ ] Erişilebilirlik gözden geçirme (U-11), 48 dp dokunma alanı denetimi
-- [ ] Compose UI testlerinin genişletilmesi (şimdi tek duman testi), Room DAO ve migration testleri
+- [ ] Compose UI testlerinin genişletilmesi, Room DAO ve migration testleri
 
 ## 4. İstenmedi / sonraya (Faz 2-3)
 Hızlı Ayarlar kutucuğu, içecek türleri (çay, kahve katsayıları), Ramazan/oruç modu, antrenman günü düğmesi, seri ve sessiz rozetler, Health Connect, Wear OS, alışkanlık öğrenme.
