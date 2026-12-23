@@ -124,8 +124,8 @@ private var hintShownThisRun = false
 fun HomeScreen(
     today: AbRepository.Today,
     nowMin: Int,
-    onAdd: (Int, Int) -> Unit,
-    onUndo: () -> Unit,
+    onAdd: (Int, Int, (Long) -> Unit) -> Unit,
+    onUndo: (Long) -> Unit,
     onDelete: (Intake) -> Unit,
     onRestore: (Intake) -> Unit,
     onEdit: (Intake, Int, Int, Int) -> Unit,
@@ -344,60 +344,57 @@ fun HomeScreen(
         )
     }
 
-    fun performUndo(targetEntry: Intake? = null) {
-        val entry = targetEntry ?: today.entries.maxByOrNull { it.id } ?: return
+    fun performUndo(id: Long, ml: Int) {
         undoBanner = null
-        lastChangeMl = entry.ml
+        lastChangeMl = ml
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         flyingDroplets.clear()
         landedBurstMl = 0
-        spawnUndoDroplet(entry.ml)
-        if (targetEntry != null) onDelete(entry) else onUndo()
+        spawnUndoDroplet(ml)
+        onUndo(id)
     }
 
-    // Asıl denetim repository'de; burada yalnızca "Eklendi" geri-al hapını ve uçan damla efektini yönetmek için bakılır.
     fun add(ml: Int, beverage: Int = BEVERAGE_WATER) {
-        val allowed = canAdd(today.drankMl, ml, today.capMl)
-        onAdd(ml, beverage)
-        if (!allowed) return
-        lastChangeMl = ml
-        val root = rootBounds
-        val orbRect = orbBounds
-        val btnRect = addButtonBounds
-        val hasCoords = root != null && orbRect != null && btnRect != null && !orbRect.isEmpty && !btnRect.isEmpty
-        if (shouldSpawnDroplet(s.motionWater, allowed, hasCoords) && root != null && orbRect != null && btnRect != null) {
-            if (flyingDroplets.isEmpty()) {
-                burstBaseDrankMl = today.drankMl
-                landedBurstMl = 0
+        onAdd(ml, beverage) { id ->
+            lastChangeMl = ml
+            val root = rootBounds
+            val orbRect = orbBounds
+            val btnRect = addButtonBounds
+            val hasCoords = root != null && orbRect != null && btnRect != null && !orbRect.isEmpty && !btnRect.isEmpty
+            if (shouldSpawnDroplet(s.motionWater, true, hasCoords) && root != null && orbRect != null && btnRect != null) {
+                if (flyingDroplets.isEmpty()) {
+                    burstBaseDrankMl = today.drankMl
+                    landedBurstMl = 0
+                }
+                val dropletId = ++nextDropletId
+                val arcSide = if (dropletId % 2L == 0L) -1f else 1f
+                val start = Point2D(
+                    x = btnRect.center.x - root.left,
+                    y = btnRect.top + btnRect.height * 0.35f - root.top,
+                )
+                val orbOuter = minOf(orbRect.width, orbRect.height) / 2f
+                val ringInsetPx = with(density) { ORB_RING_INSET_DP.dp.toPx() }
+                val orbInner = orbInnerRadius(orbOuter, ringInsetPx)
+                val orbCenterX = orbRect.center.x - root.left
+                val orbCenterY = orbRect.center.y - root.top
+                val end = Point2D(
+                    x = orbCenterX + orbInner * 0.08f * arcSide,
+                    y = orbWaterSurfaceY(orbCenterY, orbInner, visualFraction),
+                )
+                val control = dropletControlPoint(start, end, arcSide)
+                flyingDroplets.add(
+                    FlyingDroplet(
+                        id = dropletId,
+                        ml = ml,
+                        start = start,
+                        control = control,
+                        end = end,
+                        style = s.dropletStyle,
+                    ),
+                )
             }
-            val id = ++nextDropletId
-            val arcSide = if (id % 2L == 0L) -1f else 1f
-            val start = Point2D(
-                x = btnRect.center.x - root.left,
-                y = btnRect.top + btnRect.height * 0.35f - root.top,
-            )
-            val orbOuter = minOf(orbRect.width, orbRect.height) / 2f
-            val ringInsetPx = with(density) { ORB_RING_INSET_DP.dp.toPx() }
-            val orbInner = orbInnerRadius(orbOuter, ringInsetPx)
-            val orbCenterX = orbRect.center.x - root.left
-            val orbCenterY = orbRect.center.y - root.top
-            val end = Point2D(
-                x = orbCenterX + orbInner * 0.08f * arcSide,
-                y = orbWaterSurfaceY(orbCenterY, orbInner, visualFraction),
-            )
-            val control = dropletControlPoint(start, end, arcSide)
-            flyingDroplets.add(
-                FlyingDroplet(
-                    id = id,
-                    ml = ml,
-                    start = start,
-                    control = control,
-                    end = end,
-                    style = s.dropletStyle,
-                ),
-            )
+            showUndo(resources.getString(R.string.added_vol, fmtVol(ml, s.unit))) { performUndo(id, ml) }
         }
-        showUndo(resources.getString(R.string.added_vol, fmtVol(ml, s.unit))) { performUndo() }
     }
 
     val remaining = today.goalMl - today.drankMl
@@ -497,7 +494,7 @@ fun HomeScreen(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     WaterOrb(
                         fraction = visualFraction,
-                        description = stringResource(R.string.home_progress, fmtMl(today.drankMl), fmtMl(today.goalMl)),
+                        description = stringResource(R.string.home_progress, fmtVolNum(today.drankMl, s.unit), fmtVol(today.goalMl, s.unit)),
                         modifier = Modifier.size(orb).onGloballyPositioned { orbBounds = it.boundsInRoot() },
                         motion = s.motionWater,
                         waveAnimation = s.waterWaveAnimation,
@@ -568,12 +565,12 @@ fun HomeScreen(
                     streak = streak,
                     unit = s.unit,
                     onEntry = { editing = it },
-                    onUndoLatest = { performUndo(it) },
+                    onUndoLatest = { performUndo(it.id, it.ml) },
                     onLatestCircleBounds = { latestTimelineCircleBounds = it },
                 )
 
                 val pill = RoundedCornerShape(999.dp)
-                val addDesc = stringResource(R.string.add_ml, fmtMl(s.cupMl))
+                val addDesc = stringResource(R.string.add_ml, fmtVol(s.cupMl, s.unit))
                 val pickCupDesc = stringResource(R.string.pick_cup_desc)
                 Box(Modifier.fillMaxWidth()) {
                     Row(
@@ -1084,7 +1081,7 @@ internal fun CupDialogContent(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             list.forEach { ml ->
                 val selected = ml == current
-                val cupDesc = stringResource(R.string.add_ml, fmtMl(ml))
+                val cupDesc = stringResource(R.string.add_ml, fmtVol(ml, unit))
                 Column(
                     Modifier.heightIn(min = 48.dp)
                         .combinedClickable(

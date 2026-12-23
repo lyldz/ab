@@ -7,6 +7,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 class BackupTest {
     private val settings = Settings(
@@ -67,5 +68,13 @@ class BackupTest {
         val d = Backup.parse("""{"format":"ab-backup","version":1}""")
         assertNotNull(d)
         assertTrue(d!!.intakes.isEmpty() && d.goals.isEmpty())
+    }
+
+    @Test fun backupReaderAcceptsExactLimitAndStopsAfterOneExtraByte() {
+        val bytes = Backup.toJson(data, "0.5.6", 123L).toByteArray()
+        assertNotNull(Backup.read(ByteArrayInputStream(bytes), bytes.size))
+        val oversized = ByteArrayInputStream(bytes + ByteArray(8) { ' '.code.toByte() })
+        assertNull(Backup.read(oversized, bytes.size))
+        assertEquals(7, oversized.available())
     }
 }

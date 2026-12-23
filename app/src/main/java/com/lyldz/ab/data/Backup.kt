@@ -9,6 +9,8 @@ import com.lyldz.ab.core.isValidCupMl
 import com.lyldz.ab.ui.DropletStyle
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.time.LocalDate
 
 data class BackupData(val intakes: List<Intake>, val goals: List<DayGoal>, val settings: Settings)
@@ -21,6 +23,21 @@ data class BackupData(val intakes: List<Intake>, val goals: List<DayGoal>, val s
 object Backup {
     const val FORMAT = "ab-backup"
     const val VERSION = 1
+    private const val MAX_BACKUP_BYTES = 20_000_000
+
+    /** Reads at most one byte past the size limit, including for streams of unknown length. */
+    internal fun read(input: InputStream, maxBytes: Int = MAX_BACKUP_BYTES): BackupData? {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var remaining = maxBytes
+        while (remaining > 0) {
+            val count = input.read(buffer, 0, minOf(remaining, buffer.size))
+            if (count == -1) return parse(output.toString(Charsets.UTF_8.name()))
+            output.write(buffer, 0, count)
+            remaining -= count
+        }
+        return if (input.read() == -1) parse(output.toString(Charsets.UTF_8.name())) else null
+    }
 
     fun toJson(d: BackupData, appVersion: String, exportedAtMs: Long): String {
         val s = d.settings.sanitized()

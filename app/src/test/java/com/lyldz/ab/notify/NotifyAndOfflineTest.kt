@@ -43,7 +43,7 @@ class NotifyAndOfflineTest {
     fun setUp() {
         ctx = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(ctx, AbDb::class.java).allowMainThreadQueries().build()
-        repo = AbRepository(db.intake(), SettingsStore(ctx), ZoneId.of("UTC"))
+        repo = AbRepository(db, SettingsStore(ctx), ZoneId.of("UTC"))
     }
 
     @After
@@ -52,17 +52,20 @@ class NotifyAndOfflineTest {
     }
 
     @Test
-    fun manifestRegistersSystemEventsReceiverForDateChanged() {
-        val receivers = ctx.packageManager.queryBroadcastReceivers(Intent(Intent.ACTION_DATE_CHANGED), 0)
-        assertTrue(
-            "SystemEventsReceiver must handle ACTION_DATE_CHANGED in AndroidManifest.xml",
-            receivers.any { it.activityInfo.name == SystemEventsReceiver::class.java.name },
+    fun manifestRegistersPrivateReceiverForSystemEvents() {
+        val actions = listOf(
+            Intent.ACTION_DATE_CHANGED,
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
         )
-        assertTrue(Intent.ACTION_DATE_CHANGED in SystemEventsReceiver.SUPPORTED_SYSTEM_ACTIONS)
-        assertTrue(Intent.ACTION_BOOT_COMPLETED in SystemEventsReceiver.SUPPORTED_SYSTEM_ACTIONS)
-        assertTrue(Intent.ACTION_TIME_CHANGED in SystemEventsReceiver.SUPPORTED_SYSTEM_ACTIONS)
-        assertTrue(Intent.ACTION_TIMEZONE_CHANGED in SystemEventsReceiver.SUPPORTED_SYSTEM_ACTIONS)
-        assertTrue(Intent.ACTION_MY_PACKAGE_REPLACED in SystemEventsReceiver.SUPPORTED_SYSTEM_ACTIONS)
+        for (action in actions) {
+            val receivers = ctx.packageManager.queryBroadcastReceivers(Intent(action).setPackage(ctx.packageName), 0)
+            val info = receivers.single { it.activityInfo.name == SystemEventsReceiver::class.java.name }.activityInfo
+            assertFalse(info.exported)
+        }
     }
 
     @Test
@@ -73,6 +76,23 @@ class NotifyAndOfflineTest {
 
         appShadow.grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         assertTrue(Notifier.hasPermission(ctx))
+    }
+
+    @Test
+    fun disablingStatusNotificationDoesNotDismissTimedReminder() = runBlocking {
+        shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        repo.saveSettings(Settings(onboarded = true, statusNotificationEnabled = false))
+        val reminders = Reminders(ctx, repo)
+
+        Notifier.show(ctx, "Reminder", "Drink water", 0, 1500, 200)
+        reminders.reschedule()
+        assertEquals(false, Notifier.activeIsStatus(ctx))
+        assertTrue(Notifier.showTest(ctx))
+        assertEquals(false, Notifier.activeIsStatus(ctx))
+
+        Notifier.show(ctx, "Status", "Progress", 0, 1500, 200, quiet = true)
+        reminders.reschedule()
+        assertNull(Notifier.activeIsStatus(ctx))
     }
 
     @Test

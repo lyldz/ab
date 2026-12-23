@@ -230,7 +230,6 @@ fun SettingsScreen(
     val latestDraft by rememberUpdatedState(draft)
     val latestSaved by rememberUpdatedState(s)
     val latestOnSave by rememberUpdatedState(onSave)
-    val latestRestored by rememberUpdatedState(restoredFromBackup)
     var langSaved by remember { mutableStateOf(false) }
 
     LaunchedEffect(draft) {
@@ -242,7 +241,7 @@ fun SettingsScreen(
     }
     DisposableEffect(Unit) {
         onDispose {
-            if (!latestRestored && !langSaved && latestDraft != latestSaved) {
+            if (!restoredFromBackup && !langSaved && latestDraft != latestSaved) {
                 latestOnSave(latestDraft)
             }
         }

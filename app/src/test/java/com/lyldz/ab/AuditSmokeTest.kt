@@ -11,7 +11,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lyldz.ab.data.Backup
+import com.lyldz.ab.data.SOURCE_WIDGET
 import com.lyldz.ab.data.Settings
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -62,7 +64,11 @@ class AuditSmokeTest {
         waitFor("TODAY'S TIMELINE")
         compose.onNodeWithContentDescription("+200 ml").performScrollTo().performClick()
         waitFor("Added 200 ml")
+        val repo = (compose.activity.application as AbApp).repo
+        val widgetId = runBlocking { repo.addIntake(100, SOURCE_WIDGET) }
+        assertTrue(widgetId > 0)
         tap("Undo")
+        compose.waitUntil(20_000) { runBlocking { repo.todayNow().entries.map { it.id } == listOf(widgetId) } }
         compose.onNodeWithContentDescription("+200 ml").performScrollTo().performClick()
         waitFor("Added 200 ml")
 
@@ -78,6 +84,7 @@ class AuditSmokeTest {
         //    takılıyor; bardak seçici ve geçmiş-gün ekleme diyalogları gerçek cihazda elle doğrulanmalı)
         tap("History")
         waitFor("Today")
+        waitFor("Daily average")
 
         // 5. Grafikler sekmesi (7 / 30 gün geçişi)
         tap("Charts")

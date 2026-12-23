@@ -1,0 +1,1 @@
+Geçmiş takvimi aylık özeti ve seçtiğin günün kayıtlarını gösterir. Geri alma doğru kaydı siler. Yaz saati, saat dilimi ve hatırlatma sorunları düzeltildi. JSON yedeği ve APK güncellemesi için ek kontroller eklendi.

@@ -4,6 +4,25 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
+### Added
+
+- Geçmiş takvimi aylık özeti ve seçili günün kayıtlarını gösterir.
+
+### Fixed
+
+- Yaz saati ve saat dilimi geçişlerinde kayıt saatleri, günlük toplamlar ve alarm planı yerel saate göre hesaplanır.
+- Sessiz durum bildirimi kapalıyken zamanlı hatırlatmalar bildirim çekmecesinde kalır.
+- Su ekleme sonrası geri alma yalnızca başarıyla eklenen kaydı siler.
+- Konum değiştiğinde eski konumdan gelen sıcaklık yanıtı yeni hedefe uygulanmaz.
+- Silinen kayıt geri alınırken günlük sınır kontrol edilir. Yedekten yüklenen kayıtlar ve hedefler tek Room işlemiyle uygulanır.
+- Yedek boyut sınırı dosya okunurken uygulanır. İndirilen APK'nın paket kimliği, imzası ve sürüm kodu kurulumdan önce doğrulanır.
+
+### Changed
+
+- Uygulama kayıtlarının ve ayarlarının taşınması için kullanıcı tarafından başlatılan JSON yedeği kullanılır.
+
 ## [0.5.6] - 2026-12-17
 ### Added
 - `WaterOrb` boş (%0) halde de küre dibinde ince, dalgalanan bir taban su tabakası gösterir; ekrandaki `0%` ve `0 ml` metinleri değişmez.

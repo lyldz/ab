@@ -36,8 +36,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-private const val MAX_BACKUP_BYTES = 20_000_000
-
 /**
  * Ayarlar > Yedek: kayıtlar ve ayarlar tek JSON dosyasına yazılır ya da dosyadan geri yüklenir. Dosyayı sistemin
  * dosya seçicisi kaydeder/açar (izin gerekmez); hiçbir yere gönderilmez. Geri yükleme [onRestored] ile ana ekrana döner,
@@ -72,8 +70,7 @@ fun BackupSection(onRestored: () -> Unit) {
             busy = true
             val data = withContext(Dispatchers.IO) {
                 runCatching {
-                    val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                    if (bytes.size > MAX_BACKUP_BYTES) null else Backup.parse(String(bytes, Charsets.UTF_8))
+                    ctx.contentResolver.openInputStream(uri)?.use { Backup.read(it) }
                 }.getOrNull()
             }
             busy = false

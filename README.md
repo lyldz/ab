@@ -13,7 +13,7 @@
   <a href="https://github.com/lyldz/ab/releases/latest"><img src="https://img.shields.io/github/v/release/lyldz/ab?label=s%C3%BCr%C3%BCm" alt="Son sürüm"></a>
   <a href="https://github.com/lyldz/ab/actions/workflows/ci.yml"><img src="https://github.com/lyldz/ab/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI durumu"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white" alt="Android 8.0 ve üzeri">
-  <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.0.21">
+  <img src="https://img.shields.io/badge/Kotlin-2.3.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.3.21">
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-GPL--3.0--or--later-blue" alt="Lisans: GPL-3.0-or-later"></a>
 </p>
 
@@ -56,7 +56,7 @@ Hesap açmadan, reklamsız ve izlenmeden su içme alışkanlığını takip etme
 - Sistem, açık ve koyu tema; `ml` ya da `fl oz`; uygulama içi dil seçimi
 
 ### Veri ve güncelleme
-- Kayıt ve ayarları tek JSON dosyasına yedekleme ve geri yükleme
+- Kayıt ve ayarları tek JSON dosyasına yedekleme ve 20 MB'a kadar JSON dosyalarını geri yükleme
 - Uygulama içinden, elle başlatılan güncelleme denetimi
 
 ## Gizlilik
@@ -69,7 +69,7 @@ Reklam, analytics, hesap ve Google Play Services yok. Uygulama yalnızca şu dur
 | Şehir ararken | Open-Meteo | Yazdığın şehir adı ve dil kodu |
 | "Güncellemeyi denetle" ya da "İndir ve kur"a dokununca | Bu deponun GitHub sürümleri | Kişisel veri gönderilmez |
 
-Konum izni isteğe bağlıdır; şehri elle de seçebilirsin. Yedek dosyasında kayıtların, kilon ve yaklaşık konumun bulunur; güvenli bir yerde sakla.
+Konum izni isteğe bağlıdır ve şehri elle de seçebilirsin. Android'in otomatik bulut yedeği kapalıdır ve uygulama verileri cihazlar arası otomatik aktarım kurallarından çıkarılmıştır. Telefon değiştirirken uygulama içinden JSON yedeği alabilirsin. Dosyada kayıtların, kilon ve yaklaşık konumun bulunur.
 
 ### İzinler
 
@@ -86,12 +86,12 @@ Konum izni isteğe bağlıdır; şehri elle de seçebilirsin. Yedek dosyasında 
 
 | Alan | Kullanılan |
 |---|---|
-| Dil ve arayüz | Kotlin 2.0.21, Jetpack Compose (BOM 2024.06.00), Material 3 |
+| Dil ve arayüz | Kotlin 2.3.21, Jetpack Compose (BOM 2026.12.00), Material 3 |
 | Veri | Room 2.8.5 (KSP), DataStore Preferences 1.1.1 |
 | Widget | Jetpack Glance 1.1.0 |
 | Arka plan | `AlarmManager`, `BroadcastReceiver`, `TileService` |
-| Test | JUnit 4, Robolectric 4.13, Compose UI test |
-| Derleme ve CI | Gradle 8.14.3, Android Gradle Plugin 8.7.3, GitHub Actions |
+| Test | JUnit 4, Robolectric 4.18.1, Compose UI test |
+| Derleme ve CI | Gradle 9.9.4, Android Gradle Plugin 9.5.3, GitHub Actions |
 
 Tek `app` modülü vardır. Bağımlılıklar `AbApp` üzerinden elle kurulur; su ekleme yolları aynı depo katmanında birleşir.
 
@@ -148,8 +148,8 @@ Aynı depodaki açık PR için oluşturulan debug APK'yı PR yorumundaki Release
 
 **Önkoşullar**
 - JDK 17
-- Android SDK, platform 34
-- Gradle ayrıca kurulmaz; depodaki wrapper (8.14.3) kullanılır
+- Android SDK, derleme platformu 37.1
+- Depodaki Gradle wrapper (9.9.4)
 
 ```bash
 git clone https://github.com/lyldz/ab.git

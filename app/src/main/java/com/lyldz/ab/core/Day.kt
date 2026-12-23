@@ -2,7 +2,9 @@ package com.lyldz.ab.core
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 /** Uygulama ve depo katmanı için tek, çağrı anındaki sistem saat dilimi kaynağı. */
@@ -15,11 +17,16 @@ fun dayBoundsMs(day: LocalDate, zone: ZoneId): Pair<Long, Long> =
     day.atStartOfDay(zone).toInstant().toEpochMilli() to
         day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
 
+/** Resolves a wall-clock minute, preferring the given offset if the minute occurs twice. */
+fun atLocalMinute(day: LocalDate, minute: Int, zone: ZoneId, preferredOffset: ZoneOffset? = null): ZonedDateTime {
+    val time = LocalTime.ofSecondOfDay(minute.coerceIn(0, 1439) * 60L)
+    return ZonedDateTime.ofLocal(day.atTime(time), zone, preferredOffset)
+}
+
 /** Kaydın tarihini koruyup saatini (günün dakikası, 0..1439) değiştirir. */
 fun withMinuteOfDay(atMs: Long, minute: Int, zone: ZoneId): Long {
-    val clamped = minute.coerceIn(0, 24 * 60 - 1)
-    return Instant.ofEpochMilli(atMs).atZone(zone).toLocalDate().atStartOfDay(zone)
-        .plusMinutes(clamped.toLong()).toInstant().toEpochMilli()
+    val original = Instant.ofEpochMilli(atMs).atZone(zone)
+    return atLocalMinute(original.toLocalDate(), minute, zone, original.offset).toInstant().toEpochMilli()
 }
 
 /** Bir sonraki gece yarısına (ertesi günün başlangıcına) kalan milisaniye (en az 1 ms). */

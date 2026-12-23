@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -26,7 +28,7 @@ sealed interface DownloadResult {
     data class Ok(val file: File) : DownloadResult
     data object Failed : DownloadResult
     data object HashMismatch : DownloadResult
-    data object WrongSignature : DownloadResult
+    data object IncompatibleApk : DownloadResult
 }
 
 /**
@@ -38,6 +40,7 @@ sealed interface DownloadResult {
 object Updater {
     private const val REPO = "lyldz/ab"
     private const val TRUSTED_PREFIX = "https://github.com/$REPO/releases/download/"
+    private const val MAX_APK_BYTES = 100L * 1024 * 1024
     const val USER_AGENT = "ab-android"
 
     /** "v0.3.0" > "0.2.0" gibi sayısal sürüm karşılaştırması. */
@@ -136,26 +139,26 @@ object Updater {
         }
     }.getOrNull()
 
-    /** İndirilen APK'nın imzası kurulu uygulamayla aynı mı; imza veya sertifika bilgisi yoksa güvenli biçimde başarısız sayar. */
-    fun signatureMatches(ctx: Context, apk: File): Boolean {
+    /** Checks the package identity, update version and signing certificates before handing off to Android. */
+    private fun isCompatibleUpdate(ctx: Context, apk: File): Boolean {
         return runCatching {
             val pm = ctx.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+            val archive = pm.getPackageArchiveInfo(apk.path, flags) ?: return false
+            val installed = pm.getPackageInfo(ctx.packageName, flags)
+            if (archive.packageName != ctx.packageName ||
+                PackageInfoCompat.getLongVersionCode(archive) <= PackageInfoCompat.getLongVersionCode(installed)
+            ) return false
             if (Build.VERSION.SDK_INT >= 28) {
-                val archive = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
-                    ?.signingInfo?.apkContentsSigners
-                    ?.map { it.toCharsString() }
-                    ?.toSet()
-                val own = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-                    .signingInfo?.apkContentsSigners
-                    ?.map { it.toCharsString() }
-                    ?.toSet()
-                signingCertificatesMatch(archive, own)
+                signingCertificatesMatch(
+                    archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet(),
+                    installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet(),
+                )
             } else {
-                val archive = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)
-                    ?.signatures?.map { it.toCharsString() }?.toSet()
-                val own = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES)
-                    .signatures?.map { it.toCharsString() }?.toSet()
-                signingCertificatesMatch(archive, own)
+                signingCertificatesMatch(
+                    archive.signatures?.map { it.toCharsString() }?.toSet(),
+                    installed.signatures?.map { it.toCharsString() }?.toSet(),
+                )
             }
         }.getOrDefault(false)
     }
@@ -165,26 +168,32 @@ object Updater {
 
     /** APK'yı önbelleğe indirir ve doğrular; [onProgress] 0..1 (boyut bilinmiyorsa -1). */
     suspend fun download(ctx: Context, info: UpdateInfo, onProgress: (Float) -> Unit): DownloadResult = withContext(Dispatchers.IO) {
-        if (!isTrustedUrl(info.downloadUrl)) return@withContext DownloadResult.Failed
+        if (!isTrustedUrl(info.downloadUrl) || info.sizeBytes > MAX_APK_BYTES) return@withContext DownloadResult.Failed
         val expected = info.sha256Url?.takeIf(::isTrustedUrl)?.let { fetchText(it) }?.let(::parseSha256)
         val out = runCatching {
             val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val file = File(dir, "ab.apk")
             val conn = open(info.downloadUrl, 30_000)
+            var file: File? = null
+            var complete = false
             try {
                 if (conn.responseCode != 200) return@runCatching null
                 val total = conn.contentLengthLong
+                if (total > MAX_APK_BYTES) return@runCatching null
+                val staleBefore = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+                dir.listFiles()?.filter { it.lastModified() < staleBefore }?.forEach { it.delete() }
+                val destination = File.createTempFile("ab-", ".apk", dir)
+                file = destination
                 var done = 0L
                 var last = 0L
                 conn.inputStream.use { input ->
-                    file.outputStream().use { output ->
+                    destination.outputStream().use { output ->
                         val buf = ByteArray(32 * 1024)
                         while (true) {
                             val n = input.read(buf)
                             if (n < 0) break
-                            output.write(buf, 0, n)
                             done += n
+                            if (done > MAX_APK_BYTES) return@runCatching null
+                            output.write(buf, 0, n)
                             val now = System.currentTimeMillis()
                             if (now - last > 150) {
                                 last = now
@@ -194,23 +203,21 @@ object Updater {
                         }
                     }
                 }
-                if (total > 0 && done != total) {
-                    file.delete()
-                    null
-                } else {
-                    file
-                }
+                complete = done > 0 && (total <= 0 || done == total)
+                destination.takeIf { complete }
             } finally {
                 conn.disconnect()
+                if (!complete) file?.delete()
             }
-        }.getOrNull() ?: return@withContext DownloadResult.Failed
+        }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            ?: return@withContext DownloadResult.Failed
         if (expected != null && sha256Of(out) != expected) {
             out.delete()
             return@withContext DownloadResult.HashMismatch
         }
-        if (!signatureMatches(ctx, out)) {
+        if (!isCompatibleUpdate(ctx, out)) {
             out.delete()
-            return@withContext DownloadResult.WrongSignature
+            return@withContext DownloadResult.IncompatibleApk
         }
         DownloadResult.Ok(out)
     }

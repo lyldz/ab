@@ -31,7 +31,7 @@ class AbApp : Application() {
         val db = Room.databaseBuilder(this, AbDb::class.java, "ab.db")
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
-        AbRepository(db.intake(), SettingsStore(this), { AppZone.current() })
+        AbRepository(db, SettingsStore(this), { AppZone.current() })
     }
     val reminders: Reminders by lazy { Reminders(this, repo) }
 
@@ -75,14 +75,15 @@ class AbApp : Application() {
         return removed
     }
 
-    suspend fun deleteEntry(e: Intake) {
-        repo.deleteIntake(e.id)
+    suspend fun deleteEntry(id: Long) {
+        repo.deleteIntake(id)
         afterChange()
     }
 
-    suspend fun restoreEntry(e: Intake) {
-        repo.restoreIntake(e)
-        afterChange()
+    suspend fun restoreEntry(e: Intake): WriteResult {
+        val result = repo.restoreIntake(e)
+        if (result == WriteResult.OK) afterChange()
+        return result
     }
 
     suspend fun editEntry(e: Intake, ml: Int, atMs: Long, beverage: Int = 0): WriteResult {

@@ -162,7 +162,7 @@ data class Settings(
     /** Tüm alanları geçerli sınırlara sabitleyen güvenli kopya. */
     fun sanitized(): Settings {
         val def = Settings()
-        val start = windowStartMin.coerceIn(0, 23 * 60)
+        val start = windowStartMin.coerceIn(0, 22 * 60 + 30)
         val end = if (windowEndMin in (start + 60)..(23 * 60 + 30)) windowEndMin else maxOf(start + 60, def.windowEndMin).coerceAtMost(23 * 60 + 30)
         return copy(
             weightKg = weightKg.takeIf { it in MIN_WEIGHT_KG..MAX_WEIGHT_KG } ?: def.weightKg,
