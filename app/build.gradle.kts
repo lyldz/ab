@@ -85,7 +85,7 @@ ksp {
 configurations.configureEach {
     resolutionStrategy.force(
         "org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1",
-        "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0",
     )
 }
 
