@@ -39,7 +39,7 @@ class ReminderReceiver : BroadcastReceiver() {
             ACTION_ADD -> {
                 val ml = intent.getIntExtra(EXTRA_ML, 0).takeIf { it > 0 }
                     ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT)
-                        ?.filter(Char::isDigit)?.toString()?.toIntOrNull()
+                        ?.trim()?.toString()?.toIntOrNull()
                 async(context) { app ->
                     if (ml != null && ml in 1..5000) {
                         if (app.addWater(ml, SOURCE_NOTIFICATION) == ADD_OVER_CAP) {
@@ -55,26 +55,10 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 }
 
-/** Yeniden başlatma, gece yarısı gün değişimi, saat/saat dilimi değişimi ve uygulama güncellemesinde alarmı ve widget'ı çevrimdışı yeniden kurar. */
-class SystemEventsReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action ?: return
-        if (action in SUPPORTED_SYSTEM_ACTIONS) {
-            async(context) { app ->
-                val zone = AppZone.current()
-                app.reminders.reschedule(zone)
-                app.reminders.refreshNotification(zone)
-            }
-        }
-    }
-
-    companion object {
-        val SUPPORTED_SYSTEM_ACTIONS = setOf(
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_DATE_CHANGED,
-            Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-        )
+internal fun rescheduleAfterSystemEvent(receiver: BroadcastReceiver, context: Context) {
+    receiver.async(context) { app ->
+        val zone = AppZone.current()
+        app.reminders.reschedule(zone)
+        app.reminders.refreshNotification(zone)
     }
 }

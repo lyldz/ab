@@ -76,6 +76,9 @@ fun HistoryScreen(
     stats: List<DayStat>,
     calendarStats: List<DayStat>,
     calendarMonth: YearMonth,
+    calendarSelectedDay: LocalDate,
+    calendarEntries: List<Intake>,
+    onCalendarDaySelect: (LocalDate) -> Unit,
     onCalendarMonthChange: (YearMonth) -> Unit,
     onBack: () -> Unit,
     defaultCupMl: Int = 200,
@@ -111,14 +114,16 @@ fun HistoryScreen(
                 }
             }
         }
-        HistoryCalendar(
+        HistoryCalendarArea(
             month = calendarMonth,
             stats = calendarStats,
+            selectedDay = calendarSelectedDay,
+            entries = calendarEntries,
             today = today,
             unit = unit,
-            onPreviousMonth = { onCalendarMonthChange(calendarMonth.minusMonths(1)) },
-            onNextMonth = { onCalendarMonthChange(calendarMonth.plusMonths(1)) },
-            onSelectDay = if (onAddForDay == null) null else { day -> addingDay = day },
+            onMonthChange = onCalendarMonthChange,
+            onSelectDay = onCalendarDaySelect,
+            onAdd = if (onAddForDay == null) null else ({ addingDay = calendarSelectedDay }),
         )
         // yalnızca kayıt olan günler ve bugün; yeni kullanıcıya 29 boş kart gösterilmez
         val shown = stats.filter { it.ml > 0 || it.day == today }.asReversed()
@@ -126,9 +131,9 @@ fun HistoryScreen(
         shown.forEach { d ->
             val dayText = d.day.format(fmt)
             val desc = if (d.reached) {
-                stringResource(R.string.history_day_reached, dayText, fmtMl(d.ml), fmtMl(d.goalMl))
+                stringResource(R.string.history_day_reached, dayText, fmtVolNum(d.ml, unit), fmtVol(d.goalMl, unit))
             } else {
-                stringResource(R.string.history_day_progress, dayText, fmtMl(d.ml), fmtMl(d.goalMl))
+                stringResource(R.string.history_day_progress, dayText, fmtVolNum(d.ml, unit), fmtVol(d.goalMl, unit))
             }
             val shape = RoundedCornerShape(20.dp)
             Card(
@@ -427,7 +432,7 @@ private fun CalendarSummaryItem(value: String, label: String, modifier: Modifier
 }
 
 @Composable
-fun HomeCalendarArea(
+private fun HistoryCalendarArea(
     month: YearMonth,
     stats: List<DayStat>,
     selectedDay: LocalDate,
@@ -436,6 +441,7 @@ fun HomeCalendarArea(
     unit: Int,
     onMonthChange: (YearMonth) -> Unit,
     onSelectDay: (LocalDate) -> Unit,
+    onAdd: (() -> Unit)?,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val selectedDayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale) }
@@ -478,6 +484,11 @@ fun HomeCalendarArea(
                     fontWeight = FontWeight.SemiBold,
                     color = Ab.strong,
                 )
+                if (onAdd != null && selectedDay in today.minusDays(6)..today) {
+                    OutlinedButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.history_add_past))
+                    }
+                }
                 if (entries.isEmpty()) {
                     Text(stringResource(R.string.history_empty), color = Ab.muted)
                 } else {

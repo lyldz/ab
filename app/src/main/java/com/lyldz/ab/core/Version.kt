@@ -8,5 +8,6 @@ fun seriesName(version: String): String = when (version.removePrefix("v").split(
     "0.2" -> "Damla"
     "0.3" -> "Testi"
     "0.4" -> "Pınar"
+    "0.6" -> "Kaynak"
     else -> ""
 }

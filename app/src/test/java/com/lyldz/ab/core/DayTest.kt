@@ -40,6 +40,23 @@ class DayTest {
         assertEquals(25 * 3600 * 1000L, b - a)
     }
 
+    @Test fun changingTimeOnShortDayKeepsWallClockDateAndTime() {
+        val zone = ZoneId.of("America/New_York")
+        val day = LocalDate.of(2026, 3, 8)
+        val noon = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val late = day.atTime(23, 45).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(late, withMinuteOfDay(noon, 23 * 60 + 45, zone))
+        assertEquals(late, atLocalMinute(day, 23 * 60 + 45, zone).toInstant().toEpochMilli())
+    }
+
+    @Test fun changingTimeInRepeatedHourKeepsOriginalOffset() {
+        val zone = ZoneId.of("America/New_York")
+        val day = LocalDate.of(2026, 11, 1)
+        val secondOccurrence = day.atTime(1, 15).atZone(zone).withLaterOffsetAtOverlap()
+        val expected = secondOccurrence.withMinute(30).toInstant().toEpochMilli()
+        assertEquals(expected, withMinuteOfDay(secondOccurrence.toInstant().toEpochMilli(), 90, zone))
+    }
+
     @Test fun consecutiveDayBoundsAreContiguous() {
         val zone = ZoneId.of("Europe/Istanbul")
         val d1 = LocalDate.of(2026, 12, 31)

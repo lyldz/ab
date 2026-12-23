@@ -62,6 +62,7 @@ class SettingsAllKeysTest {
         assertEquals(0, lo.longPressHints); assertEquals(10, hi.longPressHints)
         assertEquals(null, lo.customReminderIntervalMin); assertEquals(null, hi.customReminderIntervalMin)
         assertEquals(null, lo.goalOverrideMl); assertEquals(null, hi.goalOverrideMl)
+        assertEquals(60, hi.windowEndMin - hi.windowStartMin)
         // sınırlara çekilen ayarlarla hedef/aralık hesabı çökmez
         for (s in listOf(lo, hi)) { s.goalMl(java.time.LocalDate.of(2026, 11, 26)); s.reminderIntervalMin() }
     }

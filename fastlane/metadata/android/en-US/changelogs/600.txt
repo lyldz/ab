@@ -1,0 +1,1 @@
+History now shows a monthly summary and the records for the selected day. Undo removes the correct entry. Fixed reminders and daylight saving time handling. Added checks for JSON backups and APK updates.

@@ -20,8 +20,8 @@
     <string name="home_plan_next">Next reminder: %1$s</string>
     <string name="home_plan_done">Goal reached today. Nice work.</string>
     <string name="home_plan_none">No more reminders today.</string>
-    <string name="home_progress">%1$s / %2$s ml</string>
-    <string name="add_ml">+%1$s ml</string>
+    <string name="home_progress">%1$s / %2$s</string>
+    <string name="add_ml">+%1$s</string>
     <string name="add_custom">Custom</string>
     <string name="custom_title">Custom amount</string>
     <string name="ok_add">Add</string>
@@ -190,7 +190,7 @@
     <string name="gi_manual">You set the goal manually; the parts above are not used.</string>
     <string name="ok">OK</string>
     <string name="update_hash_failed">The downloaded file failed verification (SHA-256 mismatch). Installation cancelled.</string>
-    <string name="update_sig_failed">The downloaded version is signed with a different key and cannot be installed over this one. Uninstall first, then install it manually.</string>
+    <string name="update_incompatible">The downloaded APK could not be verified as a newer version of this app.</string>
     <string name="battery_title">Reminders not arriving?</string>
     <string name="battery_text">Some phones (Xiaomi, Samsung, Huawei…) stop background apps to save battery. Let ab run in the background and start automatically so reminders arrive on time.</string>
     <string name="battery_open">Battery settings</string>
@@ -262,8 +262,8 @@
     <string name="quick_small_bottle">Small bottle</string>
     <string name="quick_add_desc">Quick add %1$s, %2$s ml</string>
     <string name="tl_entry_desc">%1$s, %2$s, tap to edit</string>
-    <string name="history_day_reached">%1$s, %2$s of %3$s ml, goal reached</string>
-    <string name="history_day_progress">%1$s, %2$s of %3$s ml</string>
+    <string name="history_day_reached">%1$s, %2$s of %3$s, goal reached</string>
+    <string name="history_day_progress">%1$s, %2$s of %3$s</string>
     <string name="history_calendar_goal_days">%1$d goal-achieved days</string>
     <string name="history_calendar_amount_unit">Daily intake (%1$s)</string>
     <string name="history_previous_month">Previous month</string>

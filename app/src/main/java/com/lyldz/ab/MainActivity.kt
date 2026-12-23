@@ -131,7 +131,7 @@ private fun TodayContent(
     HomeScreen(
         t,
         nowMin,
-        onAdd = { ml, beverage -> vm.add(ml, beverage) },
+        onAdd = vm::add,
         onUndo = vm::undo,
         onDelete = vm::delete,
         onRestore = vm::restore,
@@ -198,6 +198,9 @@ private fun LeftHistoryCharts(
                     stats = vm.history.collectAsStateWithLifecycle().value,
                     calendarStats = vm.historyMonthStats.collectAsStateWithLifecycle().value,
                     calendarMonth = vm.historyMonth.collectAsStateWithLifecycle().value,
+                    calendarSelectedDay = vm.calendarSelectedDate.collectAsStateWithLifecycle().value,
+                    calendarEntries = vm.calendarSelectedEntries.collectAsStateWithLifecycle().value,
+                    onCalendarDaySelect = vm::selectCalendarDay,
                     onCalendarMonthChange = vm::setHistoryMonth,
                     onBack = onBack,
                     defaultCupMl = vm.today.collectAsStateWithLifecycle().value?.settings?.cupMl ?: 200,

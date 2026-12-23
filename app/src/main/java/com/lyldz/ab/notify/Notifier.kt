@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -30,6 +31,8 @@ const val EXTRA_NOTIFY = "notify"
 const val KEY_TEXT = "ml_text"
 
 object Notifier {
+    private const val EXTRA_STATUS_NOTIFICATION = "com.lyldz.ab.STATUS_NOTIFICATION"
+    private const val TEST_NOTIFICATION_ID = 3
     fun createChannel(ctx: Context) {
         NotificationManagerCompat.from(ctx).createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -65,6 +68,7 @@ object Notifier {
         quiet: Boolean = false,
         secondMl: Int = 500,
         unit: Int = UNIT_ML,
+        status: Boolean = quiet,
     ) {
         if (!hasPermission(ctx)) return
         val lctx = com.lyldz.ab.ui.AppLocale.wrapContext(ctx)
@@ -82,7 +86,9 @@ object Notifier {
             .setSmallIcon(R.drawable.ic_stat_ab)
             .setContentTitle(title)
             .setContentText(text)
+            .setSilent(quiet)
             .setOnlyAlertOnce(quiet) // güncellemede ses/titreşim tekrar etmez
+            .addExtras(Bundle().apply { putBoolean(EXTRA_STATUS_NOTIFICATION, status) })
             .setProgress(safeGoal, drankMl.coerceIn(0, safeGoal), false)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(open)
@@ -123,26 +129,30 @@ object Notifier {
     }
 
     /** Ayarlar'dan tek dokunuşla taze, sesli test bildirimi gönderir; izin yoksa false döner. */
+    @SuppressLint("MissingPermission")
     fun showTest(ctx: Context): Boolean {
         if (!hasPermission(ctx)) return false
         val lctx = com.lyldz.ab.ui.AppLocale.wrapContext(ctx)
-        cancel(ctx)
-        show(
-            ctx = ctx,
-            title = lctx.getString(R.string.notif_test_title),
-            text = lctx.getString(R.string.notif_test_text),
-            drankMl = 0,
-            goalMl = 2000,
-            firstMl = 200,
-            quiet = false,
+        val nm = NotificationManagerCompat.from(ctx)
+        nm.cancel(TEST_NOTIFICATION_ID)
+        nm.notify(
+            TEST_NOTIFICATION_ID,
+            NotificationCompat.Builder(ctx, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_ab)
+                .setContentTitle(lctx.getString(R.string.notif_test_title))
+                .setContentText(lctx.getString(R.string.notif_test_text))
+                .setContentIntent(openMainPendingIntent(ctx))
+                .setAutoCancel(true)
+                .build(),
         )
         return true
     }
 
-    /** Bildirim şu an gösteriliyor mu (kaydırılıp kapatılmadıysa). */
-    fun isShowing(ctx: Context): Boolean = runCatching {
-        ctx.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.id == NOTIF_ID } == true
-    }.getOrDefault(false)
+    /** Returns true for status, false for a timed reminder, or null when dismissed. */
+    fun activeIsStatus(ctx: Context): Boolean? = runCatching {
+        ctx.getSystemService(NotificationManager::class.java)?.activeNotifications
+            ?.firstOrNull { it.id == NOTIF_ID }?.notification?.extras?.getBoolean(EXTRA_STATUS_NOTIFICATION)
+    }.getOrNull()
 
     private fun openMainPendingIntent(ctx: Context): PendingIntent = PendingIntent.getActivity(
         ctx,

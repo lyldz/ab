@@ -94,7 +94,7 @@ fun UpdateSection(showCurrentVersion: Boolean = true) {
                                         state = if (launched) UpdateState.Available(st.info) else UpdateState.Failed(R.string.update_download_failed)
                                     }
                                     DownloadResult.HashMismatch -> state = UpdateState.Failed(R.string.update_hash_failed)
-                                    DownloadResult.WrongSignature -> state = UpdateState.Failed(R.string.update_sig_failed)
+                                    DownloadResult.IncompatibleApk -> state = UpdateState.Failed(R.string.update_incompatible)
                                     DownloadResult.Failed -> state = UpdateState.Failed(R.string.update_download_failed)
                                 }
                             }

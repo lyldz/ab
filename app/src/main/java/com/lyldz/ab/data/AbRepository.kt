@@ -1,7 +1,9 @@
 package com.lyldz.ab.data
 
+import androidx.room.withTransaction
 import com.lyldz.ab.core.DayStat
 import com.lyldz.ab.core.AppZone
+import com.lyldz.ab.core.atLocalMinute
 import com.lyldz.ab.core.buildDayStats
 import com.lyldz.ab.core.canAdd
 import com.lyldz.ab.core.dailyCapMl
@@ -26,11 +28,13 @@ enum class WriteResult { OK, INVALID, OVER_CAP }
 
 /** Uygulama, widget ve bildirim aksiyonlarının ortak tek veri kapısı. */
 class AbRepository(
-    private val dao: IntakeDao,
+    private val db: AbDb,
     private val store: SettingsStore,
     private val zoneProvider: () -> ZoneId = { AppZone.current() },
 ) {
-    constructor(dao: IntakeDao, store: SettingsStore, zone: ZoneId) : this(dao, store, { zone })
+    constructor(db: AbDb, store: SettingsStore, zone: ZoneId) : this(db, store, { zone })
+
+    private val dao = db.intake()
 
     data class Today(
         val goalMl: Int,
@@ -60,15 +64,23 @@ class AbRepository(
 
     private fun zone(): ZoneId = zoneProvider()
 
-    suspend fun saveSettings(s: Settings) {
-        store.save(s)
-        if (s.onboarded) {
+    suspend fun saveSettings(s: Settings) = writeLock.withLock {
+        val current = store.flow.first()
+        val safe = s.sanitized()
+        val updated = when {
+            !current.onboarded -> safe
+            safe.lat == current.lat && safe.lon == current.lon ->
+                safe.copy(tempC = current.tempC, tempDay = current.tempDay)
+            else -> safe.copy(tempC = null, tempDay = null)
+        }
+        store.save(updated)
+        if (updated.onboarded) {
             val today = LocalDate.now(zone())
-            recordGoal(today, s.sanitized().goalMl(today))
+            recordGoal(today, updated.goalMl(today))
         }
     }
 
-    suspend fun resetSettings() {
+    suspend fun resetSettings() = writeLock.withLock {
         store.resetToDefaults(keepOnboarded = true)
         val s = store.flow.first()
         val today = LocalDate.now(zone())
@@ -76,18 +88,16 @@ class AbRepository(
     }
 
     /** Gün sınırı verilen güne (varsayılan: abone olunduğu an) sabittir; gün dönünce arayüz yeniden abone olmalı. */
-    fun today(day: LocalDate = LocalDate.now(zone())): Flow<Today> {
-        val currentZone = zone()
+    fun today(day: LocalDate = LocalDate.now(zone()), currentZone: ZoneId = zone()): Flow<Today> {
         val (from, to) = dayBoundsMs(day, currentZone)
         return combine(store.flow, dao.observeRange(from, to)) { s, list ->
             Today(
                 goalMl = s.goalMl(day),
                 drankMl = list.sumOf { it.ml },
                 anchorMin = listOfNotNull(
-                    list.firstOrNull()?.let { minuteOfDay(it.atMs, currentZone) },
-                    s.lastNotifiedMs?.takeIf { Instant.ofEpochMilli(it).atZone(currentZone).toLocalDate() == day }
-                        ?.let { minuteOfDay(it, currentZone) },
-                ).maxOrNull(),
+                    list.firstOrNull()?.atMs,
+                    s.lastNotifiedMs?.takeIf { it in from until to },
+                ).maxOrNull()?.let { minuteOfDay(it, currentZone) },
                 settings = s,
                 entries = list,
             )
@@ -138,15 +148,26 @@ class AbRepository(
         val currentZone = zone()
         val today = Instant.ofEpochMilli(nowMs).atZone(currentZone).toLocalDate()
         if (day.isAfter(today)) return ADD_INVALID
-        val rawMs = day.atStartOfDay(currentZone).plusMinutes(minuteOfDay.coerceIn(0, 1439).toLong()).toInstant().toEpochMilli()
+        val at = atLocalMinute(day, minuteOfDay, currentZone)
+        if (at.toLocalDate() != day) return ADD_INVALID
+        val rawMs = at.toInstant().toEpochMilli()
         val atMs = if (day == today) minOf(rawMs, nowMs) else rawMs
         return addIntake(ml, source, atMs, beverage)
     }
 
-    suspend fun deleteIntake(id: Long) = dao.delete(id)
+    suspend fun deleteIntake(id: Long) = writeLock.withLock { dao.delete(id) }
 
     /** Silinen kaydı aynı kimlikle geri koyar (geri al). */
-    suspend fun restoreIntake(e: Intake) = dao.insert(e)
+    suspend fun restoreIntake(e: Intake): WriteResult = writeLock.withLock {
+        if (!isValidIntakeMl(e.ml)) return@withLock WriteResult.INVALID
+        if (dao.byId(e.id) != null) return@withLock WriteResult.OK
+        val currentZone = zone()
+        val day = Instant.ofEpochMilli(e.atMs).atZone(currentZone).toLocalDate()
+        val (from, to) = dayBoundsMs(day, currentZone)
+        if (!canAdd(dao.sumInRange(from, to), e.ml, capMlForDay(day))) return@withLock WriteResult.OVER_CAP
+        dao.insert(e)
+        WriteResult.OK
+    }
 
     /**
      * Kaydı düzenler. Düzenleme sonrası günün toplamı üst sınırı aşamaz ([WriteResult.OVER_CAP]);
@@ -171,14 +192,13 @@ class AbRepository(
     }
 
     /** Gece yarısı geçişi ve açılışta günün hedef anlık görüntüsünün geçmiş/istatistik için kaydedilmesini sağlar. */
-    suspend fun ensureGoalRecorded(day: LocalDate = LocalDate.now(zone())) {
+    suspend fun ensureGoalRecorded(day: LocalDate = LocalDate.now(zone())) = writeLock.withLock {
         val s = store.flow.first()
         if (s.onboarded) recordGoal(day, s.goalMl(day))
     }
 
     /** Son [days] günün günlük toplamları, eskiden yeniye. Gün sınırı [end]'e (varsayılan bugün) sabittir. */
-    fun stats(days: Int, end: LocalDate = LocalDate.now(zone())): Flow<List<DayStat>> {
-        val currentZone = zone()
+    fun stats(days: Int, end: LocalDate = LocalDate.now(zone()), currentZone: ZoneId = zone()): Flow<List<DayStat>> {
         val start = end.minusDays(days - 1L)
         val from = dayBoundsMs(start, currentZone).first
         val to = dayBoundsMs(end, currentZone).second
@@ -187,22 +207,28 @@ class AbRepository(
         }
     }
 
-    suspend fun exportData(): BackupData = BackupData(dao.all(), dao.allGoals(), store.flow.first())
+    suspend fun exportData(): BackupData = writeLock.withLock {
+        val settings = store.flow.first()
+        db.withTransaction { BackupData(dao.all(), dao.allGoals(), settings) }
+    }
 
     /**
      * Yedeği ekler: aynı an ve miktardaki kayıt yeniden eklenmez (iki kez geri yüklemek çoğaltmaz), günlük hedef
      * anlık görüntüleri yedektekiyle güncellenir, ayarlar yedektekilerle değişir. Eklenen kayıt sayısını döndürür.
      */
-    suspend fun importData(d: BackupData): Int {
-        val seen = dao.all().mapTo(HashSet()) { it.atMs to it.ml }
-        var added = 0
-        for (i in d.intakes) {
-            if (isValidIntakeMl(i.ml) && seen.add(i.atMs to i.ml)) {
-                dao.insert(i.copy(id = 0))
-                added++
+    suspend fun importData(d: BackupData): Int = writeLock.withLock {
+        val added = db.withTransaction {
+            val seen = dao.all().mapTo(HashSet()) { it.atMs to it.ml }
+            var count = 0
+            for (i in d.intakes) {
+                if (isValidIntakeMl(i.ml) && seen.add(i.atMs to i.ml)) {
+                    dao.insert(i.copy(id = 0))
+                    count++
+                }
             }
+            d.goals.filter { it.goalMl > 0 }.forEach { dao.upsertGoal(it) }
+            count
         }
-        d.goals.filter { it.goalMl > 0 }.forEach { dao.upsertGoal(it) }
         val cur = store.flow.first()
         val samePlace = d.settings.lat == cur.lat && d.settings.lon == cur.lon
         store.save(
@@ -212,7 +238,7 @@ class AbRepository(
                 lastNotifiedMs = cur.lastNotifiedMs,
             ),
         )
-        return added
+        added
     }
 
     suspend fun markNotified(ms: Long) = store.setLastNotified(ms)
@@ -221,12 +247,13 @@ class AbRepository(
 
     suspend fun settingsNow(): Settings = store.flow.first()
 
-    suspend fun saveTemperature(tempC: Double, day: String) {
-        if (!tempC.isFinite()) return
-        store.setTemperature(tempC, day)
-        val parsedDay = runCatching { LocalDate.parse(day) }.getOrNull() ?: return
+    suspend fun saveTemperature(tempC: Double, day: LocalDate, lat: Double, lon: Double): Boolean = writeLock.withLock {
+        if (!tempC.isFinite() || day != LocalDate.now(zone())) return@withLock false
         val s = store.flow.first()
-        if (s.onboarded) recordGoal(parsedDay, s.goalMl(parsedDay))
+        if (!s.useWeather || s.lat != lat || s.lon != lon || s.tempToday(day) != null) return@withLock false
+        store.setTemperature(tempC, day.toString())
+        if (s.onboarded) recordGoal(day, s.copy(tempC = tempC, tempDay = day.toString()).goalMl(day))
+        true
     }
 
     private fun minuteOfDay(ms: Long, zone: ZoneId): Int =
@@ -236,11 +263,11 @@ class AbRepository(
      * Yalnızca [day] (varsayılan bugün) sınırları içindeki en son kaydı geri alır.
      * Gece yarısından sonra dünün kaydını silmez; geri alınan kaydı (yoksa null) döndürür.
      */
-    suspend fun undoLast(day: LocalDate = LocalDate.now(zone())): Intake? {
+    suspend fun undoLast(day: LocalDate = LocalDate.now(zone())): Intake? = writeLock.withLock {
         val currentZone = zone()
         val (from, to) = dayBoundsMs(day, currentZone)
-        val last = dao.lastInRange(from, to) ?: return null
+        val last = dao.lastInRange(from, to) ?: return@withLock null
         dao.delete(last.id)
-        return last
+        last
     }
 }

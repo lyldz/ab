@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +36,7 @@ class AbRepositoryTest {
     fun setUp() {
         ctx = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(ctx, AbDb::class.java).allowMainThreadQueries().build()
-        repo = AbRepository(db.intake(), SettingsStore(ctx), zone)
+        repo = AbRepository(db, SettingsStore(ctx), zone)
     }
 
     @After
@@ -225,6 +227,37 @@ class AbRepositoryTest {
     }
 
     @Test
+    fun restoringDeletedIntakeChecksCapAndCanBeRetried() = runBlocking {
+        repo.saveSettings(Settings(goalOverrideMl = 1000, onboarded = true))
+        val start = dayBoundsMs(LocalDate.now(zone), zone).first
+        val id = repo.addIntake(500, atMs = start)
+        val entry = requireNotNull(db.intake().byId(id))
+        repo.deleteIntake(id)
+        val replacement = repo.addIntake(2000, atMs = start + 1000)
+
+        assertEquals(WriteResult.OVER_CAP, repo.restoreIntake(entry))
+        assertEquals(2000, repo.todayNow().drankMl)
+        repo.deleteIntake(replacement)
+        assertEquals(WriteResult.OK, repo.restoreIntake(entry))
+        assertEquals(WriteResult.OK, repo.restoreIntake(entry))
+        assertEquals(listOf(entry), repo.todayNow().entries)
+    }
+
+    @Test
+    fun weatherResultIsRejectedAfterLocationChanges() = runBlocking {
+        val day = LocalDate.now(zone)
+        val original = Settings(onboarded = true, lat = 41.0, lon = 29.0)
+        repo.saveSettings(original)
+        assertTrue(repo.saveTemperature(30.0, day, 41.0, 29.0))
+        repo.saveSettings(original.copy(cupMl = 250))
+        assertEquals(30.0, repo.settingsNow().tempToday(day))
+
+        repo.saveSettings(original.copy(lat = 39.9, lon = 32.9))
+        assertFalse(repo.saveTemperature(31.0, day, 41.0, 29.0))
+        assertNull(repo.settingsNow().tempToday(day))
+    }
+
+    @Test
     fun beverageTypeIsStoredAndUpdated() = runBlocking {
         repo.saveSettings(Settings(weightKg = 70, onboarded = true, enableBeverages = true))
         val (start, _) = dayBoundsMs(LocalDate.now(zone), zone)
@@ -238,7 +271,7 @@ class AbRepositoryTest {
     @Test
     fun repositoryZoneProviderTracksTimezoneChanges() = runBlocking {
         var currentZone = ZoneId.of("UTC")
-        val dynamicRepo = AbRepository(db.intake(), SettingsStore(ctx), { currentZone })
+        val dynamicRepo = AbRepository(db, SettingsStore(ctx), { currentZone })
         assertEquals(ZoneId.of("UTC"), dynamicRepo.zoneNow())
 
         currentZone = ZoneId.of("Europe/Istanbul")

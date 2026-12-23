@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import com.lyldz.ab.R
 import com.lyldz.ab.core.Plan
+import com.lyldz.ab.core.atLocalMinute
 import com.lyldz.ab.core.nextPlan
 import com.lyldz.ab.core.paceMl
 import com.lyldz.ab.core.roundTo10
@@ -21,6 +22,10 @@ import com.lyldz.ab.ui.fmtTime
 import com.lyldz.ab.ui.fmtVol
 import com.lyldz.ab.ui.fmtVolNum
 import com.lyldz.ab.widget.AbWidget
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -33,6 +38,8 @@ import kotlin.math.roundToInt
  */
 class Reminders(private val context: Context, private val repo: AbRepository) {
     private val alarm: AlarmManager? = context.getSystemService(AlarmManager::class.java)
+    private val alarmLock = Mutex()
+    private val weatherLock = Mutex()
 
     private fun pending(notify: Boolean): PendingIntent = PendingIntent.getBroadcast(
         context, 0,
@@ -67,8 +74,9 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
 
     /** Her gün rutin başında bir kez: sıcaklığı al. Sıradaki rutin başına kurulur. */
     private fun scheduleMorning(startMin: Int, now: ZonedDateTime, preferExact: Boolean) {
-        val startToday = now.toLocalDate().atStartOfDay(now.zone).plusMinutes(startMin.toLong())
-        val at = if (now.isBefore(startToday)) startToday else startToday.plusDays(1)
+        val today = now.toLocalDate()
+        val startToday = atLocalMinute(today, startMin, now.zone)
+        val at = if (now.isBefore(startToday)) startToday else atLocalMinute(today.plusDays(1), startMin, now.zone)
         scheduleAt(at.toInstant().toEpochMilli(), morningPending(), preferExact)
     }
 
@@ -85,32 +93,33 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
      * hava ekini (ml) döndürür; ayar kapalı, yer yok, bugün zaten alınmış ya da ağ yoksa null.
      * Başarısız olursa işaretlenmez; sonraki açılış ya da sabah alarmı yeniden dener.
      */
-    suspend fun refreshWeather(zone: ZoneId = repo.zoneNow()): Int? {
+    suspend fun refreshWeather(zone: ZoneId = repo.zoneNow()): Int? = weatherLock.withLock {
         val s = repo.settingsNow()
-        val lat = s.lat
-        val lon = s.lon
-        val today = LocalDate.now(zone).toString()
-        if (!s.useWeather || lat == null || lon == null || s.tempDay == today) return null
-        if (!isNetworkAvailable()) return null
-        val t = kotlinx.coroutines.withTimeoutOrNull(s.backgroundWeatherTimeoutSec * 1_000L) {
-            runCatching { WeatherApi.fetchMaxTemp(lat, lon, s.networkTimeoutSec * 1_000) }.getOrNull()
-        } ?: return null
-        repo.saveTemperature(t, today)
-        return tempExtraMl(t)
+        val lat = s.lat ?: return@withLock null
+        val lon = s.lon ?: return@withLock null
+        val today = LocalDate.now(zone)
+        if (!s.useWeather || s.tempToday(today) != null || !isNetworkAvailable()) return@withLock null
+        val timeout = minOf(s.networkTimeoutSec, s.backgroundWeatherTimeoutSec) * 1_000
+        val t = withTimeoutOrNull(s.backgroundWeatherTimeoutSec * 1_000L) {
+            WeatherApi.fetchMaxTemp(lat, lon, timeout)
+        } ?: return@withLock null
+        tempExtraMl(t).takeIf { repo.saveTemperature(t, today, lat, lon) }
     }
 
     suspend fun onMorning(zone: ZoneId = repo.zoneNow()) {
+        reschedule(zone)
         val extra = refreshWeather(zone)
+        if (extra == null) return
         val s = repo.settingsNow()
         val temp = s.tempC
-        if (extra != null && extra > 0 && s.onboarded && s.weatherNotificationEnabled && s.goalOverrideMl == null && temp != null) {
+        if (extra > 0 && s.onboarded && s.weatherNotificationEnabled && s.goalOverrideMl == null && temp != null) {
             Notifier.showWeather(context, temp.roundToInt(), repo.todayNow().goalMl, extra, s.unit)
         }
         reschedule(zone)
     }
 
     private suspend fun planNow(now: ZonedDateTime): Pair<AbRepository.Today, Plan?> {
-        val t = repo.todayNow()
+        val t = repo.today(now.toLocalDate(), now.zone).first()
         val s = t.settings
         val plan = if (!s.onboarded || !s.remindersEnabled) null else nextPlan(
             now.hour * 60 + now.minute, s.windowStartMin, s.windowEndMin,
@@ -121,7 +130,7 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
 
     /** Alarmı kurar ve widget ile Hızlı Ayarlar kutucuğunu tazeler; her veri değişiminden sonra bu çağrılır. */
     suspend fun reschedule(zone: ZoneId = repo.zoneNow()) {
-        scheduleAlarm(zone)
+        alarmLock.withLock { scheduleAlarm(zone) }
         runCatching { AbWidget().updateAll(context) }
         AbTileService.requestRefresh(context)
     }
@@ -135,18 +144,18 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
             return
         }
         scheduleMorning(t.settings.windowStartMin, now, t.settings.preferExactAlarm)
-        repo.recordGoal(now.toLocalDate(), t.goalMl)
+        repo.ensureGoalRecorded(now.toLocalDate())
         if (!t.settings.remindersEnabled) {
             runCatching { alarm?.cancel(pending(true)) }
             Notifier.cancel(context)
             return
         }
-        if (!t.settings.statusNotificationEnabled) {
+        if (!t.settings.statusNotificationEnabled && Notifier.activeIsStatus(context) == true) {
             Notifier.cancel(context)
         }
-        val day = now.toLocalDate().atStartOfDay(zone)
         if (plan != null) {
-            scheduleAt(day.plusMinutes(plan.nextAtMin.toLong()).toInstant().toEpochMilli(), pending(true), t.settings.preferExactAlarm)
+            val at = atLocalMinute(now.toLocalDate(), plan.nextAtMin, zone, now.offset)
+            scheduleAt(at.toInstant().toEpochMilli(), pending(true), t.settings.preferExactAlarm)
         } else {
             // hedef doldu ya da pencere bitti: yarın rutin başında ACTION_MORNING yeniden hesaplar
             runCatching { alarm?.cancel(pending(true)) }
@@ -158,10 +167,11 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
      * kalır, ilerlemesi ve sıradaki hatırlatma saati güncellenir (yeniden ses çalmaz).
      */
     suspend fun refreshNotification(zone: ZoneId = repo.zoneNow(), force: Boolean = false) {
-        if (!force && !Notifier.isShowing(context)) return
+        val activeIsStatus = Notifier.activeIsStatus(context)
+        if (!force && activeIsStatus == null) return
         val now = ZonedDateTime.now(zone)
         val (t, plan) = planNow(now)
-        if (!t.settings.onboarded || !t.settings.remindersEnabled || !t.settings.statusNotificationEnabled) {
+        if (!t.settings.onboarded || !t.settings.remindersEnabled) {
             Notifier.cancel(context)
             return
         }
@@ -170,6 +180,10 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
         val unit = t.settings.unit
         val progress = "${fmtVolNum(t.drankMl, unit)} / ${fmtVol(t.goalMl, unit)}"
         val done = t.drankMl >= t.goalMl
+        if (!t.settings.statusNotificationEnabled && (activeIsStatus != false || done || !inWindow)) {
+            Notifier.cancel(context)
+            return
+        }
         val lctx = com.lyldz.ab.ui.AppLocale.wrapContext(context)
         val title = when {
             done -> lctx.getString(R.string.notif_title_done)
@@ -183,7 +197,7 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
         }
         Notifier.show(
             context, title, text, t.drankMl, t.goalMl, plan?.amountMl ?: t.settings.cupMl,
-            quiet = true, secondMl = t.settings.notifSecondActionMl, unit = unit,
+            quiet = true, secondMl = t.settings.notifSecondActionMl, unit = unit, status = activeIsStatus != false,
         )
     }
 
