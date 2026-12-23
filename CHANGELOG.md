@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-24
+
+### Fixed
+
+- Widget, varsayılan bardakla birlikte üç farklı hızlı ekleme miktarını da gösterir. Dört miktar olduğunda Özel düğmesi ikinci satıra geçer.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added
