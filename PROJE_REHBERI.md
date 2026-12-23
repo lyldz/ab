@@ -1,6 +1,6 @@
 # ab — Proje Rehberi & Mimari Dokümantasyonu
 
-> Depodaki uygulama sürümü `0.6.0` (`versionCode = 600`) ve lisans `GPL-3.0-or-later`. Derleme sürümleri README'de, sürüm notları CHANGELOG'da yer alır.
+> Depodaki uygulama sürümü `0.6.1` (`versionCode = 601`) ve lisans `GPL-3.0-or-later`. Derleme sürümleri README'de, sürüm notları CHANGELOG'da yer alır.
 
 ## 1. Proje Ne Yapar? (Gerçek Mimari & Çalışma Mantığı)
 

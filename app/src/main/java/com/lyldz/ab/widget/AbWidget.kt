@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -98,39 +99,59 @@ private fun Content(ctx: Context, t: AbRepository.Today) {
         return
     }
     val unit = t.settings.unit
-    val amounts = (listOf(t.settings.cupMl) + t.settings.widgetQuickAmounts).distinct().take(3)
+    val amounts = (listOf(t.settings.cupMl) + t.settings.widgetQuickAmounts).distinct()
+    val customOnSeparateRow = amounts.size > 3
+    val buttonPadding = if (customOnSeparateRow) 3.dp else 12.dp
+    val progressModifier = GlanceModifier.fillMaxWidth()
+        .let { if (customOnSeparateRow) it.height(4.dp) else it }
+    val rowModifier = GlanceModifier.fillMaxWidth()
+        .let { if (customOnSeparateRow) it.height(28.dp) else it }
 
     Column(
-        GlanceModifier.fillMaxSize().background(BG).cornerRadius(20.dp).padding(14.dp).clickable(open),
+        GlanceModifier.fillMaxSize().background(BG).cornerRadius(20.dp)
+            .padding(horizontal = 14.dp, vertical = if (customOnSeparateRow) 4.dp else 14.dp)
+            .clickable(open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "${fmtVolNum(t.drankMl, unit)} / ${fmtVol(t.goalMl, unit)}",
-            style = TextStyle(color = TEXT, fontSize = 20.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = TEXT, fontSize = if (customOnSeparateRow) 18.sp else 20.sp, fontWeight = FontWeight.Bold),
         )
-        Spacer(GlanceModifier.height(8.dp))
+        Spacer(GlanceModifier.height(if (customOnSeparateRow) 2.dp else 8.dp))
         LinearProgressIndicator(
             progress = (t.drankMl.toFloat() / t.goalMl.coerceAtLeast(1)).coerceIn(0f, 1f),
-            modifier = GlanceModifier.fillMaxWidth(),
+            modifier = progressModifier,
             color = PRIMARY,
             backgroundColor = TRACK,
         )
-        Spacer(GlanceModifier.height(10.dp))
-        Row(GlanceModifier.fillMaxWidth()) {
-            amounts.forEach { ml ->
-                Pill("+${fmtVolNum(ml, unit)}", GlanceModifier.defaultWeight(), actionRunCallback<AddWaterAction>(actionParametersOf(ML_KEY to ml)))
-                Spacer(GlanceModifier.width(6.dp))
+        Spacer(GlanceModifier.height(if (customOnSeparateRow) 2.dp else 10.dp))
+        Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
+            amounts.forEachIndexed { index, ml ->
+                if (index > 0) Spacer(GlanceModifier.width(6.dp))
+                Pill(
+                    "+${fmtVolNum(ml, unit)}",
+                    GlanceModifier.defaultWeight(),
+                    actionRunCallback<AddWaterAction>(actionParametersOf(ML_KEY to ml)),
+                    buttonPadding,
+                )
             }
-            Pill(lctx.getString(R.string.add_custom), GlanceModifier.defaultWeight(), custom)
+            if (!customOnSeparateRow) {
+                Spacer(GlanceModifier.width(6.dp))
+                Pill(lctx.getString(R.string.add_custom), GlanceModifier.defaultWeight(), custom, buttonPadding)
+            }
+        }
+        if (customOnSeparateRow) {
+            Spacer(GlanceModifier.height(2.dp))
+            Pill(lctx.getString(R.string.add_custom), rowModifier, custom, buttonPadding)
         }
     }
 }
 
 @Composable
-private fun Pill(label: String, modifier: GlanceModifier, action: Action) {
+private fun Pill(label: String, modifier: GlanceModifier, action: Action, verticalPadding: Dp) {
     Text(
         label,
-        modifier = modifier.background(PRIMARY).cornerRadius(16.dp).padding(vertical = 12.dp).clickable(action),
+        modifier = modifier.background(PRIMARY).cornerRadius(16.dp).padding(vertical = verticalPadding).clickable(action),
         style = TextStyle(color = ON_PRIMARY, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
         maxLines = 1,
     )

@@ -1,0 +1,1 @@
+Widget, varsayılan bardakla birlikte ayarlı üç hızlı ekleme miktarını da gösterir. Gerektiğinde Özel ikinci satıra geçer.

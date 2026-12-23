@@ -1,0 +1,1 @@
+The widget now shows all three configured quick-add amounts alongside the default cup. Custom moves to a second row when needed.
