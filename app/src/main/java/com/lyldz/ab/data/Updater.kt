@@ -11,7 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 
@@ -20,7 +22,7 @@ data class UpdateInfo(
     val downloadUrl: String,
     val notes: String,
     val sizeBytes: Long,
-    /** Aynı sürümün `<apk>.sha256` dosyası; eski sürümlerde yoktur (o zaman yalnızca imza denetlenir). */
+    /** Aynı sürümün `<apk>.sha256` dosyası; indirme için zorunludur. */
     val sha256Url: String? = null,
 )
 
@@ -34,13 +36,23 @@ sealed interface DownloadResult {
 /**
  * GitHub sürümlerinden uygulama içi güncelleme. Yalnızca kullanıcı "Güncellemeyi denetle"ye
  * dokununca açık depoya (lyldz/ab) istek yapar; kimlik, konum ya da cihaz bilgisi gönderilmez.
- * İndirilen APK: adres yalnızca bu deponun sürüm adresi olabilir, varsa SHA-256 ile ve kurulu uygulamayla
- * aynı imza anahtarıyla doğrulanır; doğrulanmayan dosya kurulum ekranına verilmez.
+ * İndirilen APK: adres yalnızca bu deponun sürüm adresi olabilir, yönlendirmeler yalnızca GitHub'ın
+ * HTTPS alan adlarına gidebilir, SHA-256 özeti ve kurulu uygulamayla aynı imza anahtarı doğrulanır;
+ * doğrulanmayan dosya kurulum ekranına verilmez.
  */
 object Updater {
     private const val REPO = "lyldz/ab"
-    private const val TRUSTED_PREFIX = "https://github.com/$REPO/releases/download/"
+    private const val TRUSTED_HOST = "github.com"
+    private val TRUSTED_PATH = Regex("^/$REPO/releases/download/[^/]+/[^/]+$")
+    private val TRUSTED_DOWNLOAD_HOSTS = setOf(
+        TRUSTED_HOST,
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+    )
+    private val API_HOSTS = setOf("api.github.com")
+    private val TRUSTED_REDIRECT_HOSTS = TRUSTED_DOWNLOAD_HOSTS + API_HOSTS
     private const val MAX_APK_BYTES = 100L * 1024 * 1024
+    private const val MAX_REDIRECTS = 4
     const val USER_AGENT = "ab-android"
 
     /** "v0.3.0" > "0.2.0" gibi sayısal sürüm karşılaştırması. */
@@ -56,8 +68,21 @@ object Updater {
         return false
     }
 
-    /** İndirme adresi yalnızca bu deponun GitHub sürüm adresi olabilir (https). */
-    fun isTrustedUrl(url: String): Boolean = url.startsWith(TRUSTED_PREFIX)
+    /** İndirme adresi yalnızca bu deponun GitHub sürüm adresi olabilir (https, sorgu/parça yok). */
+    fun isTrustedUrl(url: String): Boolean = runCatching {
+        val uri = URI(url)
+        uri.scheme?.equals("https", ignoreCase = true) == true &&
+            uri.host?.equals(TRUSTED_HOST, ignoreCase = true) == true &&
+            (uri.port == -1 || uri.port == 443) &&
+            uri.rawUserInfo == null &&
+            uri.rawQuery == null &&
+            uri.rawFragment == null &&
+            uri.rawPath?.let(TRUSTED_PATH::matches) == true
+    }.getOrDefault(false)
+
+    /** Yönlendirme yalnızca GitHub'ın HTTPS API/indirme/CDN alan adlarına gidebilir. */
+    internal fun isAllowedRedirectHost(host: String?): Boolean =
+        host != null && TRUSTED_REDIRECT_HOSTS.any { it.equals(host, ignoreCase = true) }
 
     /** Sürüm notundan yalnızca madde satırları: "- **Başlık:** metin" -> "• Başlık: metin". */
     fun cleanNotes(body: String): String = body.lines()
@@ -111,12 +136,35 @@ object Updater {
     fun currentVersion(ctx: Context): String =
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "0"
 
-    private fun open(url: String, timeout: Int): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = timeout
-            readTimeout = timeout
-            setRequestProperty("User-Agent", USER_AGENT)
+    private fun open(url: String, timeout: Int): HttpURLConnection {
+        var current = URL(url)
+        repeat(MAX_REDIRECTS + 1) { attempt ->
+            if (attempt == MAX_REDIRECTS) throw IOException("Too many redirects")
+            val conn = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = timeout
+                readTimeout = timeout
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", USER_AGENT)
+            }
+            val code = conn.responseCode
+            if (code in 300..399 && code != 304) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (location.isNullOrBlank()) throw IOException("Redirect without location")
+                val next = URL(current, location)
+                val host = next.host
+                if (!next.protocol.equals("https", ignoreCase = true) ||
+                    host == null || !isAllowedRedirectHost(host)
+                ) {
+                    throw IOException("Untrusted redirect host")
+                }
+                current = next
+            } else {
+                return conn
+            }
         }
+        throw IOException("Too many redirects")
+    }
 
     suspend fun fetchLatest(): UpdateInfo? = withContext(Dispatchers.IO) {
         runCatching {
@@ -170,6 +218,7 @@ object Updater {
     suspend fun download(ctx: Context, info: UpdateInfo, onProgress: (Float) -> Unit): DownloadResult = withContext(Dispatchers.IO) {
         if (!isTrustedUrl(info.downloadUrl) || info.sizeBytes > MAX_APK_BYTES) return@withContext DownloadResult.Failed
         val expected = info.sha256Url?.takeIf(::isTrustedUrl)?.let { fetchText(it) }?.let(::parseSha256)
+            ?: return@withContext DownloadResult.HashMismatch
         val out = runCatching {
             val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
             val conn = open(info.downloadUrl, 30_000)
@@ -211,7 +260,7 @@ object Updater {
             }
         }.onFailure { if (it is CancellationException) throw it }.getOrNull()
             ?: return@withContext DownloadResult.Failed
-        if (expected != null && sha256Of(out) != expected) {
+        if (sha256Of(out) != expected) {
             out.delete()
             return@withContext DownloadResult.HashMismatch
         }

@@ -24,6 +24,8 @@ object Backup {
     const val FORMAT = "ab-backup"
     const val VERSION = 1
     private const val MAX_BACKUP_BYTES = 20_000_000
+    private const val MAX_INTAKES = 100_000
+    private const val MAX_GOALS = 10_000
 
     /** Reads at most one byte past the size limit, including for streams of unknown length. */
     internal fun read(input: InputStream, maxBytes: Int = MAX_BACKUP_BYTES): BackupData? {
@@ -158,7 +160,7 @@ object Backup {
         )
         val intakes = mutableListOf<Intake>()
         root.optJSONArray("intakes")?.let { a ->
-            for (i in 0 until a.length()) {
+            for (i in 0 until minOf(a.length(), MAX_INTAKES)) {
                 val o = a.optJSONObject(i) ?: continue
                 val at = o.optLong("at", 0L)
                 val ml = o.optInt("ml", 0)
@@ -173,7 +175,7 @@ object Backup {
         }
         val goals = mutableListOf<DayGoal>()
         root.optJSONArray("goals")?.let { a ->
-            for (i in 0 until a.length()) {
+            for (i in 0 until minOf(a.length(), MAX_GOALS)) {
                 val o = a.optJSONObject(i) ?: continue
                 val day = runCatching { LocalDate.parse(o.optString("day")) }.getOrNull() ?: continue
                 val g = o.optInt("goal", 0)

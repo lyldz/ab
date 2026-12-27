@@ -189,7 +189,7 @@
     <string name="gi_total">Total</string>
     <string name="gi_manual">You set the goal manually; the parts above are not used.</string>
     <string name="ok">OK</string>
-    <string name="update_hash_failed">The downloaded file failed verification (SHA-256 mismatch). Installation cancelled.</string>
+    <string name="update_hash_failed">The downloaded file failed verification (SHA-256 missing or mismatched). Installation cancelled.</string>
     <string name="update_incompatible">The downloaded APK could not be verified as a newer version of this app.</string>
     <string name="battery_title">Reminders not arriving?</string>
     <string name="battery_text">Some phones (Xiaomi, Samsung, Huawei…) stop background apps to save battery. Let ab run in the background and start automatically so reminders arrive on time.</string>
