@@ -1,0 +1,40 @@
+name: PR APK Cleanup
+on:
+  pull_request_target:
+    types: [closed]
+permissions: {}
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - name: Delete PR pre-releases and tags
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const prefix = `pr-${context.issue.number}-`;
+            const releases = await github.paginate(github.rest.repos.listReleases, {
+              owner,
+              repo,
+              per_page: 100,
+            });
+            for (const release of releases.filter((item) => item.tag_name.startsWith(prefix))) {
+              await github.rest.repos.deleteRelease({ owner, repo, release_id: release.id });
+            }
+
+            const refs = await github.paginate(github.rest.git.listMatchingRefs, {
+              owner,
+              repo,
+              ref: `tags/${prefix}`,
+              per_page: 100,
+            });
+            for (const ref of refs.filter((item) => item.ref.startsWith(`refs/tags/${prefix}`))) {
+              await github.rest.git.deleteRef({
+                owner,
+                repo,
+                ref: ref.ref.replace(/^refs\//, ''),
+              });
+            }
