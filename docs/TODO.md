@@ -35,7 +35,7 @@ Son güncelleme: 2026-11-12. Durum: uygulama telefonda yalnızca kısmen denendi
 Hızlı Ayarlar kutucuğu, içecek türleri (çay, kahve katsayıları), Ramazan/oruç modu, antrenman günü düğmesi, seri ve sessiz rozetler, Health Connect, Wear OS, alışkanlık öğrenme.
 
 ## 5. Yayın
-- [ ] Release imzası: GitHub secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD; /root/anahtarlar'dan hangi anahtar (kullanıcı kararı, anahtara dokunulmadı)
+- [ ] Release imzası: GitHub secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD; sunucudaki anahtar deposundan hangi anahtarın kullanılacağı (kullanıcı kararı, anahtara dokunulmadı)
 - [ ] targetSdk 36 + AGP 9 + Gradle 9: ayrı SDK kurulumu (~1 GB), kapatılan büyük Dependabot PR'ları bunu bekliyor
 - [ ] Play (veri güvenliği beyanı, konum/internet açıklaması) veya F-Droid/IzzyOnDroid
 - [ ] Ekran görüntüleri ve fastlane görselleri, README ekran görüntüleri

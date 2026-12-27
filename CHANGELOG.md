@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Security
+
+- Uygulama içi güncelleme indirmelerinde adres, alan adı ve yönlendirme doğrulaması sıkılaştırıldı; SHA-256 özeti zorunlu ve APK imzası doğrulamalı kurulum korundu.
+- AndroidManifest'te açık metin trafiği (`usesCleartextTraffic=false`) ve otomatik yedekleme (`fullBackupContent=false`) açıkça kapatıldı.
+- Yedek içe aktarmada içe alınacak kayıt ve hedef sayısına üst sınır eklendi.
+
 ## [0.6.1] - 2026-12-24
 
 ### Fixed

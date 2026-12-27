@@ -57,7 +57,7 @@ Hesap açmadan, reklamsız ve izlenmeden su içme alışkanlığını takip etme
 
 ### Veri ve güncelleme
 - Kayıt ve ayarları tek JSON dosyasına yedekleme ve 20 MB'a kadar JSON dosyalarını geri yükleme
-- Uygulama içinden, elle başlatılan güncelleme denetimi
+- Uygulama içinden, elle başlatılan güncelleme denetimi (SHA-256 ve APK imzası doğrulamalı)
 
 ## Gizlilik
 

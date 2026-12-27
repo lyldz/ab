@@ -189,7 +189,7 @@
     <string name="gi_total">Toplam</string>
     <string name="gi_manual">Hedefi elle belirledin; yukarıdaki parçalar kullanılmıyor.</string>
     <string name="ok">Tamam</string>
-    <string name="update_hash_failed">İndirilen dosya doğrulanamadı (SHA-256 uyuşmuyor). Kurulum iptal edildi.</string>
+    <string name="update_hash_failed">İndirilen dosya doğrulanamadı (SHA-256 eksik veya uyuşmuyor). Kurulum iptal edildi.</string>
     <string name="update_incompatible">İndirilen APK, bu uygulamanın daha yeni bir sürümü olarak doğrulanamadı.</string>
     <string name="battery_title">Hatırlatmalar gelmiyor mu?</string>
     <string name="battery_text">Bazı telefonlar (Xiaomi, Samsung, Huawei…) pil tasarrufu için arka planı kısıtlar. Hatırlatmaların zamanında gelmesi için ab\'a arka planda çalışma ve otomatik başlatma izni ver.</string>

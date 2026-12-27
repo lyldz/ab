@@ -35,9 +35,27 @@ class UpdaterTest {
         assertEquals("${base}app-release.apk.sha256", Updater.parseRelease(json)!!.sha256Url)
         val evil = """{"tag_name":"v9","assets":[{"name":"x.apk","browser_download_url":"https://evil.example/x.apk","size":1}]}"""
         assertNull(Updater.parseRelease(evil))
+        val evilSha = """{"tag_name":"v1","assets":[
+            {"name":"app-release.apk","browser_download_url":"${base}app-release.apk","size":1},
+            {"name":"app-release.apk.sha256","browser_download_url":"https://evil.example/app-release.apk.sha256"}]}"""
+        assertNull(Updater.parseRelease(evilSha)!!.sha256Url)
         assertTrue(Updater.isTrustedUrl(base + "a.apk"))
+        assertTrue(Updater.isTrustedUrl("https://github.com:443/lyldz/ab/releases/download/v1/a.apk"))
         assertFalse(Updater.isTrustedUrl("http://github.com/lyldz/ab/releases/download/v1/a.apk"))
         assertFalse(Updater.isTrustedUrl("https://github.com/other/ab/releases/download/v1/a.apk"))
+        assertFalse(Updater.isTrustedUrl(base + "a.apk?x=1"))
+        assertFalse(Updater.isTrustedUrl(base + "a.apk#x"))
+        assertFalse(Updater.isTrustedUrl("https://github.com.evil/lyldz/ab/releases/download/v1/a.apk"))
+        assertFalse(Updater.isTrustedUrl("https://github.com@evil.example/lyldz/ab/releases/download/v1/a.apk"))
+        assertFalse(Updater.isTrustedUrl("https://github.com/lyldz/ab/releases/download/v1/../evil.apk"))
+        assertFalse(Updater.isTrustedUrl("https://github.com/lyldz/ab/releases/latest"))
+        assertFalse(Updater.isTrustedUrl("https://github.com:8443/lyldz/ab/releases/download/v1/a.apk"))
+        assertTrue(Updater.isAllowedRedirectHost("github.com"))
+        assertTrue(Updater.isAllowedRedirectHost("objects.githubusercontent.com"))
+        assertTrue(Updater.isAllowedRedirectHost("release-assets.githubusercontent.com"))
+        assertTrue(Updater.isAllowedRedirectHost("api.github.com"))
+        assertFalse(Updater.isAllowedRedirectHost("evil.example"))
+        assertFalse(Updater.isAllowedRedirectHost(null))
     }
 
     @Test fun parsesSha256Sum() {
