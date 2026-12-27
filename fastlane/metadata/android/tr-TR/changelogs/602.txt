@@ -1,0 +1,1 @@
+Güvenlik sertleştirmesi: uygulama içi güncellemeler artık doğrulanmış SHA-256 özeti ister ve yalnız güvenilir GitHub yönlendirmelerini izler. Açık metin trafiği ve otomatik yedekleme açıkça kapatıldı; yedek içe aktarma kayıt sayısını sınırlar.

@@ -1,0 +1,1 @@
+Security hardening: in-app updates now require a verified SHA-256 checksum and only follow trusted GitHub redirects. Cleartext traffic and automatic backup are explicitly disabled, and backup import now caps the number of entries.

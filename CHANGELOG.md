@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-28
+
 ### Security
 
 - Uygulama içi güncelleme indirmelerinde adres, alan adı ve yönlendirme doğrulaması sıkılaştırıldı; SHA-256 özeti zorunlu ve APK imzası doğrulamalı kurulum korundu.
