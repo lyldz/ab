@@ -20,7 +20,7 @@ jobs:
       pull-requests: write
     timeout-minutes: 15
     concurrency:
-      group: pr-apk-${{ github.event.pull_request.number || github.event.workflow_run.id }}
+      group: pr-apk-${{ github.event.pull_request.number || github.run_id }}
       cancel-in-progress: false
     steps:
       - name: Check PR revision
