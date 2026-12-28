@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-28
+
+### Fixed
+
+- Uygulama içi güncelleyicinin her denetimde başarısız olması düzeltildi: istek başlıkları artık bağlantı açılmadan önce, her yönlendirme adımında uygulanır.
+- **Tek seferlik elle kurulum:** `v0.6.2`–`v0.6.4` sürümleri bu güncellemeyi uygulama içinden alamaz. `v0.6.5` APK'sını GitHub sürüm sayfasından indirip mevcut uygulamanın üzerine kurun (kaldırmayın, verileriniz korunur).
+
 ## [0.6.4] - 2026-12-28
 
 ### Changed

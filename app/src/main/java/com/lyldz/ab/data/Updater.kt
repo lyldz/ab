@@ -42,6 +42,8 @@ sealed interface DownloadResult {
  */
 object Updater {
     private const val REPO = "lyldz/ab"
+    private const val LATEST_RELEASE_URL = "https://api.github.com/repos/$REPO/releases/latest"
+    private val API_HEADERS = mapOf("Accept" to "application/vnd.github+json")
     private const val TRUSTED_HOST = "github.com"
     private val TRUSTED_PATH = Regex("^/$REPO/releases/download/[^/]+/[^/]+$")
     private val TRUSTED_DOWNLOAD_HOSTS = setOf(
@@ -83,6 +85,11 @@ object Updater {
     /** Yönlendirme yalnızca GitHub'ın HTTPS API/indirme/CDN alan adlarına gidebilir. */
     internal fun isAllowedRedirectHost(host: String?): Boolean =
         host != null && TRUSTED_REDIRECT_HOSTS.any { it.equals(host, ignoreCase = true) }
+
+    internal fun isAllowedRedirectUrl(url: URL): Boolean =
+        url.protocol.equals("https", ignoreCase = true) &&
+            (url.port == -1 || url.port == 443) &&
+            isAllowedRedirectHost(url.host)
 
     /** Sürüm notundan yalnızca madde satırları: "- **Başlık:** metin" -> "• Başlık: metin". */
     fun cleanNotes(body: String): String = body.lines()
@@ -136,26 +143,34 @@ object Updater {
     fun currentVersion(ctx: Context): String =
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "0"
 
-    private fun open(url: String, timeout: Int): HttpURLConnection {
+    internal fun open(
+        url: String,
+        timeout: Int,
+        headers: Map<String, String> = emptyMap(),
+        isAllowedRedirect: (URL) -> Boolean = ::isAllowedRedirectUrl,
+    ): HttpURLConnection {
         var current = URL(url)
         repeat(MAX_REDIRECTS + 1) { attempt ->
-            if (attempt == MAX_REDIRECTS) throw IOException("Too many redirects")
             val conn = (current.openConnection() as HttpURLConnection).apply {
                 connectTimeout = timeout
                 readTimeout = timeout
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", USER_AGENT)
+                headers.forEach { (name, value) -> setRequestProperty(name, value) }
             }
-            val code = conn.responseCode
+            val code = try {
+                conn.responseCode
+            } catch (e: Throwable) {
+                conn.disconnect()
+                throw e
+            }
             if (code in 300..399 && code != 304) {
                 val location = conn.getHeaderField("Location")
                 conn.disconnect()
+                if (attempt == MAX_REDIRECTS) throw IOException("Too many redirects")
                 if (location.isNullOrBlank()) throw IOException("Redirect without location")
                 val next = URL(current, location)
-                val host = next.host
-                if (!next.protocol.equals("https", ignoreCase = true) ||
-                    host == null || !isAllowedRedirectHost(host)
-                ) {
+                if (!isAllowedRedirect(next)) {
                     throw IOException("Untrusted redirect host")
                 }
                 current = next
@@ -166,16 +181,20 @@ object Updater {
         throw IOException("Too many redirects")
     }
 
-    suspend fun fetchLatest(): UpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun fetchLatest(): UpdateInfo? = fetchLatest(LATEST_RELEASE_URL)
+
+    internal suspend fun fetchLatest(
+        url: String,
+        isAllowedRedirect: (URL) -> Boolean = ::isAllowedRedirectUrl,
+    ): UpdateInfo? = withContext(Dispatchers.IO) {
         runCatching {
-            val conn = open("https://api.github.com/repos/$REPO/releases/latest", 8000)
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            val conn = open(url, 8000, API_HEADERS, isAllowedRedirect)
             try {
                 if (conn.responseCode != 200) null else parseRelease(conn.inputStream.bufferedReader().use { it.readText() })
             } finally {
                 conn.disconnect()
             }
-        }.getOrNull()
+        }.onFailure { if (it is CancellationException) throw it }.getOrNull()
     }
 
     private fun fetchText(url: String): String? = runCatching {

@@ -1,10 +1,19 @@
 package com.lyldz.ab.data
 
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
 
 class UpdaterTest {
     @Test fun versionComparison() {
@@ -77,5 +86,127 @@ class UpdaterTest {
         assertFalse(Updater.signingCertificatesMatch(setOf("apk"), setOf("own")))
         assertFalse(Updater.signingCertificatesMatch(setOf("apk"), null))
         assertTrue(Updater.signingCertificatesMatch(setOf("same"), setOf("same")))
+    }
+
+    @Test fun fetchLatestSendsAcceptHeaderBeforeConnectAndParsesRelease() {
+        val seenAccept = AtomicReference<String?>(null)
+        val seenUserAgent = AtomicReference<String?>(null)
+        val base = "https://github.com/lyldz/ab/releases/download/v0.6.5/"
+        val payload = """{"tag_name":"v0.6.5","body":"- **Fix:** updater header order","assets":[
+            {"name":"app-release.apk","browser_download_url":"${base}app-release.apk","size":2809155},
+            {"name":"app-release.apk.sha256","browser_download_url":"${base}app-release.apk.sha256","size":82}]}"""
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/releases/latest") { exchange ->
+            seenAccept.set(exchange.requestHeaders.getFirst("Accept"))
+            seenUserAgent.set(exchange.requestHeaders.getFirst("User-Agent"))
+            val bytes = payload.toByteArray(Charsets.UTF_8)
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val url = "http://127.0.0.1:${server.address.port}/releases/latest"
+            val info = runBlocking { Updater.fetchLatest(url) }
+            assertNotNull(info)
+            assertEquals("v0.6.5", info!!.version)
+            assertEquals("${base}app-release.apk", info.downloadUrl)
+            assertEquals("${base}app-release.apk.sha256", info.sha256Url)
+            assertEquals("• Fix: updater header order", info.notes)
+            assertEquals("application/vnd.github+json", seenAccept.get())
+            assertEquals(Updater.USER_AGENT, seenUserAgent.get())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test fun openAppliesHeadersBeforeConnectAcrossRedirects() {
+        val recordedHeaders = CopyOnWriteArrayList<Pair<String?, String?>>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/start") { exchange ->
+            recordedHeaders.add(
+                exchange.requestHeaders.getFirst("Accept") to exchange.requestHeaders.getFirst("User-Agent"),
+            )
+            exchange.responseHeaders.add("Location", "/final")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        server.createContext("/final") { exchange ->
+            recordedHeaders.add(
+                exchange.requestHeaders.getFirst("Accept") to exchange.requestHeaders.getFirst("User-Agent"),
+            )
+            val bytes = "ok".toByteArray(Charsets.UTF_8)
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val port = server.address.port
+            val conn = Updater.open(
+                url = "http://127.0.0.1:$port/start",
+                timeout = 5000,
+                headers = mapOf("Accept" to "application/vnd.github+json"),
+                isAllowedRedirect = { it.host == "127.0.0.1" && it.port == port },
+            )
+            try {
+                assertEquals(200, conn.responseCode)
+                assertEquals("ok", conn.inputStream.bufferedReader().use { it.readText() })
+            } finally {
+                conn.disconnect()
+            }
+            assertEquals(
+                listOf(
+                    "application/vnd.github+json" to Updater.USER_AGENT,
+                    "application/vnd.github+json" to Updater.USER_AGENT,
+                ),
+                recordedHeaders.toList(),
+            )
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test fun openRejectsUntrustedRedirectByDefault() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/start") { exchange ->
+            exchange.responseHeaders.add("Location", "/final")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val url = "http://127.0.0.1:${server.address.port}/start"
+            try {
+                val conn = Updater.open(url, 5000)
+                conn.disconnect()
+                fail("Expected IOException for untrusted redirect")
+            } catch (e: IOException) {
+                assertEquals("Untrusted redirect host", e.message)
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test fun fetchLatestRethrowsCancellationException() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/start") { exchange ->
+            exchange.responseHeaders.add("Location", "/final")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val url = "http://127.0.0.1:${server.address.port}/start"
+            try {
+                runBlocking {
+                    Updater.fetchLatest(url) { throw CancellationException("cancelled") }
+                }
+                fail("Expected CancellationException to propagate")
+            } catch (e: CancellationException) {
+                assertEquals("cancelled", e.message)
+            }
+        } finally {
+            server.stop(0)
+        }
     }
 }
