@@ -1,0 +1,1 @@
+Uygulama içi güncelleme denetiminin sürekli başarısız olması düzeltildi. v0.6.2–v0.6.4 kullananlar bir kereliğine v0.6.5 APK'sını GitHub'dan indirip mevcut uygulamanın üzerine kurmalıdır (kaldırmayın, verileriniz korunur).

@@ -1,0 +1,1 @@
+Fixed the in-app update check failing every time. If you use v0.6.2–v0.6.4, download the v0.6.5 APK from GitHub once and install it over the current app (do not uninstall; your data is kept).
