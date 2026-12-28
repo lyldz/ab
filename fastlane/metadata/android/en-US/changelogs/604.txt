@@ -1,0 +1,1 @@
+Android 16 live status notifications now show a live countdown to your next drink reminder and update immediately when you log water or change settings. When the daily goal is reached or outside your active window, it safely falls back to the percentage chip. On HyperOS 3, disable "Xiaomi HyperIsland" and enable "Live updates" for the top-left status bar pill.

@@ -153,7 +153,9 @@ class MainViewModel(private val app: AbApp) : ViewModel() {
 
     fun saveSettings(s: Settings) {
         viewModelScope.launch {
-            val showStatus = s.statusNotificationEnabled && !app.repo.settingsNow().statusNotificationEnabled
+            val prev = app.repo.settingsNow()
+            val showStatus = s.statusNotificationEnabled && s.remindersEnabled &&
+                (!prev.statusNotificationEnabled || !prev.remindersEnabled)
             app.repo.saveSettings(s)
             app.reminders.refreshWeather()
             app.reminders.reschedule()

@@ -14,7 +14,8 @@ import com.lyldz.ab.core.LiveWaterProgress
 
 /**
  * Android 16 (API 36) Canlı Güncelleme ve Xiaomi HyperIsland bildirimi:
- * Notification.ProgressStyle + promoted ongoing + kısa durum çubuğu çipi.
+ * Notification.ProgressStyle + promoted ongoing + bir sonraki içme uyarısına canlı geri sayım kronometresi
+ * (planlı gelecek uyarı yoksa güvenli %XX kısa çip yedeği).
  *
  * API < 36 cihazlar bu sınıfa girmez; Notifier içindeki standart NotificationCompat yolunu kullanır.
  * Üretim sırasında beklenmedik bir hata olursa Notifier aynı standart yola düşer.
@@ -56,6 +57,8 @@ internal object LiveProgressNotification {
         customHint: String,
         customPendingIntent: PendingIntent,
         extras: Bundle,
+        nextReminderAtMs: Long? = null,
+        nowMs: Long = System.currentTimeMillis(),
         promote: Boolean = canPromote(context),
     ): Notification {
         val styledSegments = progress.segments.mapIndexed { index, length ->
@@ -77,18 +80,17 @@ internal object LiveProgressNotification {
             .setLabel(customHint)
             .build()
 
-        return Notification.Builder(context, channelId)
+        // Fasıla ile uyumlu: HyperOS 3'te canlı geri sayım çipinin sol üst durum çubuğunda
+        // görünmesini sağlamak için setCategory(CATEGORY_PROGRESS) ve setAutoCancel(false) eklenmez.
+        val builder = Notification.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_ab)
             .setContentTitle(title)
             .setContentText(text)
             .setColor(COLOR_ACCENT)
             .setContentIntent(contentIntent)
             .setOngoing(true)
-            .setAutoCancel(false)
             .setOnlyAlertOnce(true)
-            .setCategory(Notification.CATEGORY_PROGRESS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setShortCriticalText(shortChipText)
             .setStyle(style)
             .addExtras(mergedExtras)
             .addAction(Notification.Action.Builder(icon, firstAction.label, firstAction.pendingIntent).build())
@@ -98,6 +100,19 @@ internal object LiveProgressNotification {
                     .addRemoteInput(remoteInput)
                     .build(),
             )
-            .build()
+
+        if (nextReminderAtMs != null && nextReminderAtMs > nowMs) {
+            // Gelecekte planlı uyarı varsa statik kısa metin yerine canlı geri sayım kronometresi kullanılır.
+            builder
+                .setShowWhen(true)
+                .setWhen(nextReminderAtMs)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        } else {
+            // Gelecekte planlı uyarı yoksa (hedef tamam, pencere dışı vb.) güvenli %XX kısa çipine dön.
+            builder.setShortCriticalText(shortChipText)
+        }
+
+        return builder.build()
     }
 }

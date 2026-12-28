@@ -1,0 +1,1 @@
+Android 16 canlı durum bildirimi artık bir sonraki içme uyarısına canlı geri sayım gösterir; su ekleyince veya ayar değişince sayaç anında güncellenir. Hedef dolduğunda ya da yatış penceresinde yüzde çipine güvenle dönülür. HyperOS 3'te sol üst hap görünümü için bildirim ayarlarında "Xiaomi HyperIsland" kapalı, "Canlı güncellemeler" açık olmalıdır.
