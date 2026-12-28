@@ -1,0 +1,1 @@
+Added Android 16 Live Updates and Xiaomi HyperIsland support: daily water progress now appears as a live progress bar with a compact percentage chip on the lock screen, top of the shade, and HyperIsland pill. Silent status updates now use a dedicated channel while keeping timed reminder sound and vibration intact, with full fallback on Android 15 and earlier.
