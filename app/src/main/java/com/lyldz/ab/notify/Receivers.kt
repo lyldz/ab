@@ -59,6 +59,6 @@ internal fun rescheduleAfterSystemEvent(receiver: BroadcastReceiver, context: Co
     receiver.async(context) { app ->
         val zone = AppZone.current()
         app.reminders.reschedule(zone)
-        app.reminders.refreshNotification(zone)
+        app.reminders.refreshNotification(zone, force = app.repo.settingsNow().statusNotificationEnabled)
     }
 }

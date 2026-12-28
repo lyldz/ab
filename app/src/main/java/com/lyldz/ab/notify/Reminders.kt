@@ -197,7 +197,8 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
         }
         Notifier.show(
             context, title, text, t.drankMl, t.goalMl, plan?.amountMl ?: t.settings.cupMl,
-            quiet = true, secondMl = t.settings.notifSecondActionMl, unit = unit, status = activeIsStatus != false,
+            quiet = true, secondMl = t.settings.notifSecondActionMl, unit = unit,
+            status = t.settings.statusNotificationEnabled || activeIsStatus != false,
         )
     }
 

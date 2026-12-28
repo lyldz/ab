@@ -21,7 +21,7 @@ android {
     defaultConfig {
         applicationId = "com.lyldz.ab"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = major * 10000 + minor * 100 + patch
         versionName = appVersion
     }
