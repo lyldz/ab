@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-28
+
+### Added
+
+- Android 16 (API 36+) Canlı Güncellemeler ve Xiaomi HyperIsland desteği eklendi: `POST_PROMOTED_NOTIFICATIONS` izni, `targetSdk = 36`, 3 parçalı Palette 2 `Notification.ProgressStyle` ilerleme çubuğu, kısa yüzde çipi (`%50` / `50%`) ve mevcut 3 hızlı eylem korundu.
+- Sessiz canlı durum bildirimi için ayrı `status_live` kanalı (`IMPORTANCE_LOW`, ses/titreşim/rozet kapalı) eklendi; zamanlı hatırlatmaların `reminders` kanalı ve ses/titreşim davranışı korundu.
+
+### Changed
+
+- Zamanlı hatırlatmadan su eklendiğinde bildirim canlı durum görünümüne geri döner; yeniden başlatma ve güncelleme sonrasında canlı durum bildirimi otomatik tazelenir. API 36 öncesi cihazlarda mevcut `NotificationCompat` yoluna güvenli geri dönüş sağlanır.
+
 ## [0.6.2] - 2026-12-28
 
 ### Security

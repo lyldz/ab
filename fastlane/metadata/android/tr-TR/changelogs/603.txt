@@ -1,0 +1,1 @@
+Android 16 Canlı Güncellemeler ve Xiaomi HyperIsland desteği eklendi: günlük su ilerlemesi artık kilit ekranında, bildirim tepesinde ve HyperIsland hapında canlı çubuk ve yüzdeyle görünür. Sessiz durum bildirimi ayrı bir kanala taşındı; zamanlı hatırlatmaların sesi ve titreşimi korundu. API 36 öncesi cihazlarda mevcut bildirim düzeni sorunsuz çalışmaya devam eder.
