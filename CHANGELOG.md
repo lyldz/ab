@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-28
+
+### Changed
+
+- Android 16 (API 36+) canlı durum bildiriminde gelecekte planlı bir içme uyarısı varken yüzde yerine bir sonraki içme uyarısına canlı geri sayım kronometresi gösterilir; su ekleme, ayar değişikliği ve sabah rutin yenilemesinde süre anında güncellenir.
+- Günlük hedefe/üst sınıra ulaşıldığında, aktif pencere bittiğinde veya gecikmiş/kapalı hatırlatma durumunda negatif sayaç oluşmaması için güvenli şekilde mevcut yüzde (`%XX`) kısa çipine geri dönülür.
+- **HyperOS 3 ipucu:** Geri sayımın sol üst durum çubuğu hapında görünmesi için uygulama bildirim ayarlarında **Xiaomi HyperIsland** kapalı, **Canlı güncellemeler** açık olmalıdır.
+
 ## [0.6.3] - 2026-12-28
 
 ### Added
