@@ -16,10 +16,13 @@ import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.lyldz.ab.MainActivity
 import com.lyldz.ab.R
+import com.lyldz.ab.core.LiveProgress
 import com.lyldz.ab.ui.UNIT_ML
 import com.lyldz.ab.ui.fmtVol
+import java.util.Locale
 
 const val CHANNEL_ID = "reminders"
+const val STATUS_CHANNEL_ID = "status_live"
 const val NOTIF_ID = 1
 const val ACTION_ADD = "com.lyldz.ab.ADD"
 const val ACTION_FIRE = "com.lyldz.ab.FIRE"
@@ -34,14 +37,24 @@ object Notifier {
     private const val EXTRA_STATUS_NOTIFICATION = "com.lyldz.ab.STATUS_NOTIFICATION"
     private const val TEST_NOTIFICATION_ID = 3
     fun createChannel(ctx: Context) {
-        NotificationManagerCompat.from(ctx).createNotificationChannel(
+        val lctx = com.lyldz.ab.ui.AppLocale.wrapContext(ctx)
+        val nm = NotificationManagerCompat.from(ctx)
+        nm.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                .setName(ctx.getString(R.string.channel_name))
+                .setName(lctx.getString(R.string.channel_name))
                 .build(),
         )
-        NotificationManagerCompat.from(ctx).createNotificationChannel(
+        nm.createNotificationChannel(
+            NotificationChannelCompat.Builder(STATUS_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+                .setName(lctx.getString(R.string.status_channel_name))
+                .setShowBadge(false)
+                .setVibrationEnabled(false)
+                .setSound(null, null)
+                .build(),
+        )
+        nm.createNotificationChannel(
             NotificationChannelCompat.Builder(GOAL_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(ctx.getString(R.string.goal_channel_name))
+                .setName(lctx.getString(R.string.goal_channel_name))
                 .build(),
         )
     }
@@ -71,18 +84,48 @@ object Notifier {
         status: Boolean = quiet,
     ) {
         if (!hasPermission(ctx)) return
+        createChannel(ctx)
         val lctx = com.lyldz.ab.ui.AppLocale.wrapContext(ctx)
         val nm = NotificationManagerCompat.from(ctx)
 
         val open = openMainPendingIntent(ctx)
         val second = if (firstMl == secondMl) (if (secondMl == 1000) 500 else 1000) else secondMl
-        val custom = RemoteInput.Builder(KEY_TEXT).setLabel(lctx.getString(R.string.notif_custom_hint)).build()
         val customPi = PendingIntent.getBroadcast(
             ctx, 3, addIntent(ctx), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE, // RemoteInput mutable ister
         )
         val safeGoal = goalMl.coerceAtLeast(1)
 
-        val n = NotificationCompat.Builder(ctx, CHANNEL_ID)
+        if (status && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            val live = runCatching {
+                val locales = lctx.resources.configuration.locales
+                val locale = if (locales.isEmpty) Locale.getDefault() else locales[0]
+                val progress = LiveProgress.compute(drankMl, safeGoal)
+                val chip = LiveProgress.shortChipText(drankMl, safeGoal, locale)
+                LiveProgressNotification.build(
+                    context = ctx,
+                    channelId = STATUS_CHANNEL_ID,
+                    title = title,
+                    text = text,
+                    shortChipText = chip,
+                    progress = progress,
+                    contentIntent = open,
+                    firstAction = LiveProgressNotification.QuickAction("+${fmtVol(firstMl, unit)}", addPendingIntent(ctx, 1, firstMl)),
+                    secondAction = LiveProgressNotification.QuickAction("+${fmtVol(second, unit)}", addPendingIntent(ctx, 2, second)),
+                    customLabel = lctx.getString(R.string.notif_custom),
+                    customHint = lctx.getString(R.string.notif_custom_hint),
+                    customPendingIntent = customPi,
+                    extras = Bundle().apply { putBoolean(EXTRA_STATUS_NOTIFICATION, true) },
+                )
+            }.getOrNull()
+            if (live != null) {
+                nm.notify(NOTIF_ID, live)
+                return
+            }
+        }
+
+        val custom = RemoteInput.Builder(KEY_TEXT).setLabel(lctx.getString(R.string.notif_custom_hint)).build()
+        val channelId = if (status) STATUS_CHANNEL_ID else CHANNEL_ID
+        val n = NotificationCompat.Builder(ctx, channelId)
             .setSmallIcon(R.drawable.ic_stat_ab)
             .setContentTitle(title)
             .setContentText(text)
@@ -90,9 +133,10 @@ object Notifier {
             .setOnlyAlertOnce(quiet) // güncellemede ses/titreşim tekrar etmez
             .addExtras(Bundle().apply { putBoolean(EXTRA_STATUS_NOTIFICATION, status) })
             .setProgress(safeGoal, drankMl.coerceIn(0, safeGoal), false)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(if (status) NotificationCompat.CATEGORY_PROGRESS else NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(open)
-            .setAutoCancel(true)
+            .setOngoing(status)
+            .setAutoCancel(!status)
             .addAction(addAction(ctx, 1, firstMl, unit))
             .addAction(addAction(ctx, 2, second, unit))
             .addAction(
@@ -165,11 +209,11 @@ object Notifier {
     private fun addIntent(ctx: Context) =
         Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_ADD)
 
-    private fun addAction(ctx: Context, code: Int, ml: Int, unit: Int = UNIT_ML): NotificationCompat.Action {
-        val pi = PendingIntent.getBroadcast(
-            ctx, code, addIntent(ctx).putExtra(EXTRA_ML, ml),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        return NotificationCompat.Action.Builder(0, "+${fmtVol(ml, unit)}", pi).build()
-    }
+    private fun addPendingIntent(ctx: Context, code: Int, ml: Int): PendingIntent = PendingIntent.getBroadcast(
+        ctx, code, addIntent(ctx).putExtra(EXTRA_ML, ml),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun addAction(ctx: Context, code: Int, ml: Int, unit: Int = UNIT_ML): NotificationCompat.Action =
+        NotificationCompat.Action.Builder(0, "+${fmtVol(ml, unit)}", addPendingIntent(ctx, code, ml)).build()
 }

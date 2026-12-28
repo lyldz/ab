@@ -3,8 +3,11 @@ package com.lyldz.ab.notify
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -93,6 +96,75 @@ class NotifyAndOfflineTest {
         Notifier.show(ctx, "Status", "Progress", 0, 1500, 200, quiet = true)
         reminders.reschedule()
         assertNull(Notifier.activeIsStatus(ctx))
+    }
+
+    @Test
+    fun manifestDeclaresPostPromotedNotificationsPermission() {
+        @Suppress("DEPRECATION")
+        val pkg = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_PERMISSIONS)
+        assertTrue(
+            pkg.requestedPermissions?.contains("android.permission.POST_PROMOTED_NOTIFICATIONS") == true,
+        )
+    }
+
+    @Test
+    fun channelsKeepRemindersAudibleAndStatusSilentAndPromotable() {
+        Notifier.createChannel(ctx)
+        val nm = ctx.getSystemService(NotificationManager::class.java)!!
+
+        val reminders = nm.getNotificationChannel(CHANNEL_ID)
+        assertNotNull(reminders)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, reminders.importance)
+
+        val status = nm.getNotificationChannel(STATUS_CHANNEL_ID)
+        assertNotNull(status)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, status.importance)
+        assertNull(status.sound)
+        assertFalse(status.shouldVibrate())
+        assertFalse(status.canShowBadge())
+
+        val goal = nm.getNotificationChannel(GOAL_CHANNEL_ID)
+        assertNotNull(goal)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, goal.importance)
+    }
+
+    @Test
+    fun fallbackPathSeparatesOngoingStatusFromAudibleTimedReminder() {
+        shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val nm = ctx.getSystemService(NotificationManager::class.java)!!
+
+        Notifier.show(ctx, "Reminder", "Drink 200 ml", 400, 2000, 200, quiet = false)
+        val reminder = nm.activeNotifications.single { it.id == NOTIF_ID }.notification
+        assertEquals(CHANNEL_ID, reminder.channelId)
+        assertEquals(0, reminder.flags and Notification.FLAG_ONGOING_EVENT)
+        assertTrue((reminder.flags and Notification.FLAG_AUTO_CANCEL) != 0)
+        assertEquals(false, Notifier.activeIsStatus(ctx))
+
+        Notifier.show(ctx, "On pace", "1,000 / 2,000 ml", 1000, 2000, 250, quiet = true, status = true)
+        val status = nm.activeNotifications.single { it.id == NOTIF_ID }.notification
+        assertEquals(STATUS_CHANNEL_ID, status.channelId)
+        assertTrue((status.flags and Notification.FLAG_ONGOING_EVENT) != 0)
+        assertEquals(0, status.flags and Notification.FLAG_AUTO_CANCEL)
+        assertEquals(true, Notifier.activeIsStatus(ctx))
+        assertEquals(3, status.actions?.size)
+        assertNotNull(status.actions?.last()?.remoteInputs?.singleOrNull())
+    }
+
+    @Test
+    fun refreshNotificationUpgradesReminderToStatusWhenStatusEnabled() = runBlocking {
+        shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        repo.saveSettings(Settings(onboarded = true, statusNotificationEnabled = true))
+        val reminders = Reminders(ctx, repo)
+
+        Notifier.show(ctx, "Reminder", "Drink water", 0, 2000, 200, quiet = false)
+        assertEquals(false, Notifier.activeIsStatus(ctx))
+
+        reminders.refreshNotification()
+        assertEquals(true, Notifier.activeIsStatus(ctx))
+        val nm = ctx.getSystemService(NotificationManager::class.java)!!
+        val active = nm.activeNotifications.single { it.id == NOTIF_ID }.notification
+        assertEquals(STATUS_CHANNEL_ID, active.channelId)
+        assertTrue((active.flags and Notification.FLAG_ONGOING_EVENT) != 0)
     }
 
     @Test
