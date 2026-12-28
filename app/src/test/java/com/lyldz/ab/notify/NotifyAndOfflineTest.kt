@@ -140,7 +140,10 @@ class NotifyAndOfflineTest {
         assertTrue((reminder.flags and Notification.FLAG_AUTO_CANCEL) != 0)
         assertEquals(false, Notifier.activeIsStatus(ctx))
 
-        Notifier.show(ctx, "On pace", "1,000 / 2,000 ml", 1000, 2000, 250, quiet = true, status = true)
+        Notifier.show(
+            ctx, "On pace", "1,000 / 2,000 ml", 1000, 2000, 250,
+            quiet = true, status = true, nextReminderAtMs = System.currentTimeMillis() + 30 * 60_000L,
+        )
         val status = nm.activeNotifications.single { it.id == NOTIF_ID }.notification
         assertEquals(STATUS_CHANNEL_ID, status.channelId)
         assertTrue((status.flags and Notification.FLAG_ONGOING_EVENT) != 0)

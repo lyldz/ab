@@ -32,6 +32,50 @@ import java.time.ZonedDateTime
 import kotlin.math.roundToInt
 
 /**
+ * Güncel gün durumu ve zamana göre sıradaki hatırlatma planını hesaplar.
+ * Kurulum tamamlanmadıysa ya da hatırlatmalar kapalıysa null döner.
+ */
+internal fun computeNextPlan(now: ZonedDateTime, t: AbRepository.Today): Plan? {
+    val s = t.settings
+    if (!s.onboarded || !s.remindersEnabled) return null
+    return nextPlan(
+        now.hour * 60 + now.minute,
+        s.windowStartMin,
+        s.windowEndMin,
+        t.goalMl,
+        t.drankMl,
+        s.reminderIntervalMin(),
+        t.anchorMin,
+        s.minReminderMl,
+        s.maxReminderMl,
+    )
+}
+
+/**
+ * Verilen planın yerel saat dilimindeki tetiklenme anını (epoch ms) döndürür; plan yoksa null.
+ */
+internal fun reminderTriggerAtMs(now: ZonedDateTime, plan: Plan?): Long? {
+    if (plan == null) return null
+    return atLocalMinute(now.toLocalDate(), plan.nextAtMin, now.zone, now.offset)
+        .toInstant()
+        .toEpochMilli()
+}
+
+/**
+ * Canlı durum bildirimi geri sayımı için bir sonraki içme uyarısının gelecekteki zamanını (epoch ms)
+ * tek noktadan hesaplar. Hatırlatmalar kapalıysa, hedefe/üst sınıra ulaşıldıysa, pencere bittiyse ya da
+ * hesaplanan zaman şu andan ileride değilse null döner (kronometre yerine %XX yedeği kullanılır).
+ */
+internal fun computeNextReminderAtMs(
+    now: ZonedDateTime,
+    t: AbRepository.Today,
+    plan: Plan? = computeNextPlan(now, t),
+): Long? {
+    val triggerMs = reminderTriggerAtMs(now, plan) ?: return null
+    return triggerMs.takeIf { it > now.toInstant().toEpochMilli() }
+}
+
+/**
  * Tek bir alarm tutar: sıradaki hatırlatma ya da (plan yoksa) yarının rutin başı.
  * shortcut: inexact setAndAllowWhileIdle, Doze'da dakikalar kayabilir; "tam zamanında"
  * ayarı (SCHEDULE_EXACT_ALARM) istenirse eklenir.
@@ -109,23 +153,28 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
     suspend fun onMorning(zone: ZoneId = repo.zoneNow()) {
         reschedule(zone)
         val extra = refreshWeather(zone)
-        if (extra == null) return
+        if (extra == null) {
+            refreshNotification(zone)
+            return
+        }
         val s = repo.settingsNow()
         val temp = s.tempC
         if (extra > 0 && s.onboarded && s.weatherNotificationEnabled && s.goalOverrideMl == null && temp != null) {
             Notifier.showWeather(context, temp.roundToInt(), repo.todayNow().goalMl, extra, s.unit)
         }
         reschedule(zone)
+        refreshNotification(zone)
     }
 
     private suspend fun planNow(now: ZonedDateTime): Pair<AbRepository.Today, Plan?> {
         val t = repo.today(now.toLocalDate(), now.zone).first()
-        val s = t.settings
-        val plan = if (!s.onboarded || !s.remindersEnabled) null else nextPlan(
-            now.hour * 60 + now.minute, s.windowStartMin, s.windowEndMin,
-            t.goalMl, t.drankMl, s.reminderIntervalMin(), t.anchorMin, s.minReminderMl, s.maxReminderMl,
-        )
-        return t to plan
+        return t to computeNextPlan(now, t)
+    }
+
+    /** Bir sonraki planlı içme uyarısının gelecekteki zamanını (epoch ms) verir; yoksa null. */
+    suspend fun nextReminderAtMs(now: ZonedDateTime = ZonedDateTime.now(repo.zoneNow())): Long? {
+        val (t, plan) = planNow(now)
+        return computeNextReminderAtMs(now, t, plan)
     }
 
     /** Alarmı kurar ve widget ile Hızlı Ayarlar kutucuğunu tazeler; her veri değişiminden sonra bu çağrılır. */
@@ -153,9 +202,9 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
         if (!t.settings.statusNotificationEnabled && Notifier.activeIsStatus(context) == true) {
             Notifier.cancel(context)
         }
-        if (plan != null) {
-            val at = atLocalMinute(now.toLocalDate(), plan.nextAtMin, zone, now.offset)
-            scheduleAt(at.toInstant().toEpochMilli(), pending(true), t.settings.preferExactAlarm)
+        val triggerMs = reminderTriggerAtMs(now, plan)
+        if (triggerMs != null) {
+            scheduleAt(triggerMs, pending(true), t.settings.preferExactAlarm)
         } else {
             // hedef doldu ya da pencere bitti: yarın rutin başında ACTION_MORNING yeniden hesaplar
             runCatching { alarm?.cancel(pending(true)) }
@@ -166,10 +215,13 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
      * Bildirimden, uygulamadan ya da widget'tan kayıt sonrası: bildirim hâlâ duruyorsa yerinde
      * kalır, ilerlemesi ve sıradaki hatırlatma saati güncellenir (yeniden ses çalmaz).
      */
-    suspend fun refreshNotification(zone: ZoneId = repo.zoneNow(), force: Boolean = false) {
+    suspend fun refreshNotification(
+        zone: ZoneId = repo.zoneNow(),
+        force: Boolean = false,
+        now: ZonedDateTime = ZonedDateTime.now(zone),
+    ) {
         val activeIsStatus = Notifier.activeIsStatus(context)
         if (!force && activeIsStatus == null) return
-        val now = ZonedDateTime.now(zone)
         val (t, plan) = planNow(now)
         if (!t.settings.onboarded || !t.settings.remindersEnabled) {
             Notifier.cancel(context)
@@ -195,10 +247,13 @@ class Reminders(private val context: Context, private val repo: AbRepository) {
             plan != null -> lctx.getString(R.string.notif_text_after_vol, progress, fmtTime(plan.nextAtMin))
             else -> progress
         }
+        val nextAtMs = computeNextReminderAtMs(now, t, plan)
         Notifier.show(
             context, title, text, t.drankMl, t.goalMl, plan?.amountMl ?: t.settings.cupMl,
             quiet = true, secondMl = t.settings.notifSecondActionMl, unit = unit,
             status = t.settings.statusNotificationEnabled || activeIsStatus != false,
+            nextReminderAtMs = nextAtMs,
+            nowMs = now.toInstant().toEpochMilli(),
         )
     }
 

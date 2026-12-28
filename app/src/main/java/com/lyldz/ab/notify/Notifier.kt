@@ -82,6 +82,8 @@ object Notifier {
         secondMl: Int = 500,
         unit: Int = UNIT_ML,
         status: Boolean = quiet,
+        nextReminderAtMs: Long? = null,
+        nowMs: Long = System.currentTimeMillis(),
     ) {
         if (!hasPermission(ctx)) return
         createChannel(ctx)
@@ -115,6 +117,8 @@ object Notifier {
                     customHint = lctx.getString(R.string.notif_custom_hint),
                     customPendingIntent = customPi,
                     extras = Bundle().apply { putBoolean(EXTRA_STATUS_NOTIFICATION, true) },
+                    nextReminderAtMs = nextReminderAtMs,
+                    nowMs = nowMs,
                 )
             }.getOrNull()
             if (live != null) {
