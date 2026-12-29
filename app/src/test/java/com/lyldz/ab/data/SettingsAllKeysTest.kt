@@ -146,7 +146,7 @@ class SettingsAllKeysTest {
     }
 
     @Test fun badBackupValuesFallBackToDefaultsWithoutCrashing() {
-        val bad = """{"format":"ab-backup","version":1,"settings":{"minReminderMl":0,"maxReminderMl":-5,"maxHints":999,"networkTimeoutSec":"x","backgroundWeatherTimeoutSec":1e12,"dropletStyle":"bogus"},"intakes":[],"goals":[]}"""
+        val bad = """{"format":"ab-backup","version":1,"settings":{"minReminderMl":0,"maxReminderMl":-5,"maxHints":999,"networkTimeoutSec":0,"backgroundWeatherTimeoutSec":100,"dropletStyle":"bogus"},"intakes":[],"goals":[]}"""
         val o = Backup.parse(bad)
         assertNotNull(o)
         val s = o!!.settings

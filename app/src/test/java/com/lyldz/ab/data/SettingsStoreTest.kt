@@ -254,4 +254,12 @@ class SettingsStoreTest {
         assertEquals(30, s.name.length)
         assertTrue(s.onboarded)
     }
+
+    @Test fun setTemperatureNormalizesNegativeZero() = runBlocking {
+        val store = SettingsStore(ApplicationProvider.getApplicationContext<Context>())
+        store.setTemperature(-0.0, "2026-12-29")
+        val s = store.flow.first()
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(s.tempC!!))
+        assertEquals("2026-12-29", s.tempDay)
+    }
 }

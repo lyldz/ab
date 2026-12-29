@@ -137,5 +137,5 @@ fun paceMl(goalMl: Int, startMin: Int, endMin: Int, atMin: Int): Int {
 fun roundTo10(ml: Int): Int {
     val v = ml.toLong()
     val rounded = if (v >= 0) ((v + 5) / 10) * 10 else -(((-v) + 5) / 10) * 10
-    return rounded.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+    return rounded.coerceIn(-2_147_483_640L, 2_147_483_640L).toInt()
 }

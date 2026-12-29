@@ -112,8 +112,7 @@ class BackupTest {
         assertEquals(listOf(DayGoal("2026-01-02", 2500)), valid.goals)
     }
 
-    @Test fun nonIntegerSettingIntegersFallBackToDefaultsForEveryField() {
-        val defaults = Backup.parse("""{"format":"ab-backup","version":1}""")!!.settings
+    @Test fun nonIntegerSettingIntegersRejectWholeBackupForEveryField() {
         val sentinels = mapOf(
             "weightKg" to 82,
             "cupMl" to 250,
@@ -140,13 +139,25 @@ class BackupTest {
             "backgroundWeatherTimeoutSec" to 9,
         )
         for ((field, sentinel) in sentinels) {
-            for (bad in listOf("$sentinel.9", "$sentinel.0", "\"$sentinel\"", "true", "null")) {
+            for (bad in listOf("$sentinel.9", "$sentinel.0", "1e2", "\"$sentinel\"", "true", "null")) {
                 val json = """{"format":"ab-backup","version":1,"settings":{"$field":$bad},"intakes":[],"goals":[]}"""
-                val parsed = Backup.parse(json)
-                assertNotNull("$field=$bad must still parse with fallback", parsed)
-                assertEquals("$field=$bad must not truncate or leak", defaults, parsed!!.settings)
+                assertNull("$field=$bad must reject the whole backup", Backup.parse(json))
             }
         }
+    }
+
+    @Test fun missingSettingIntegersKeepDefaultsAndOutOfRangeIntegersFallBack() {
+        val defaults = Backup.parse("""{"format":"ab-backup","version":1}""")!!.settings
+        assertEquals(defaults, Backup.parse("""{"format":"ab-backup","version":1,"settings":{}}""")!!.settings)
+        val rangeInvalid = Backup.parse(
+            """{"format":"ab-backup","version":1,"settings":{"weightKg":999,"cupMl":5,"goalOverrideMl":12,"customReminderIntervalMin":5,"themeMode":9,"unit":9,"stopBeforeBedMin":500,"notifSecondActionMl":99999,"mlPerKg":0,"minGoalMl":0,"goalWarnMl":0,"paceToleranceMl":-5,"undoBannerMs":0,"defaultStatsDays":999,"historyDays":0,"streakWindowDays":9999,"minReminderMl":0,"maxReminderMl":-5,"maxHints":999,"networkTimeoutSec":0,"backgroundWeatherTimeoutSec":100},"intakes":[],"goals":[]}""",
+        )!!.settings
+        assertEquals(defaults, rangeInvalid)
+        val window = Backup.parse(
+            """{"format":"ab-backup","version":1,"settings":{"windowStartMin":5000,"windowEndMin":0},"intakes":[],"goals":[]}""",
+        )!!.settings
+        assertEquals(1350, window.windowStartMin)
+        assertEquals(1410, window.windowEndMin)
     }
 
     @Test fun windowBoundsAreCanonicalLikeSettingsSanitized() {

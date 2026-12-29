@@ -50,7 +50,15 @@ object Backup {
         }
     }
 
-    private fun JSONObject.strictInt(key: String, default: Int): Int = strictIntOrNull(key) ?: default
+    /**
+     * Ayar tam sayısı: anahtar yoksa [default]; anahtar varsa ve tür tam sayı değilse null (dosya reddedilir);
+     * tür tam sayı ama aralık dışıysa [default].
+     */
+    private fun JSONObject.strictIntSetting(key: String, default: Int, valid: (Int) -> Boolean): Int? {
+        if (!has(key)) return default
+        val raw = strictIntOrNull(key) ?: return null
+        return if (valid(raw)) raw else default
+    }
 
     /** Reads at most one byte past the size limit, including for streams of unknown length. */
     internal fun read(input: InputStream, maxBytes: Int = MAX_BACKUP_BYTES): BackupData? {
@@ -130,59 +138,65 @@ object Backup {
         if (root.optStringOrNull("format") != FORMAT || root.strictIntOrNull("version") !in 1..VERSION) return null
         val def = Settings()
         val so = root.optJSONObject("settings") ?: JSONObject()
-        val start = so.strictInt("windowStartMin", def.windowStartMin).coerceIn(0, 22 * 60 + 30)
-        val endRaw = so.strictInt("windowEndMin", def.windowEndMin)
-        val end = if (endRaw in (start + 60)..(23 * 60 + 30)) endRaw else maxOf(start + 60, def.windowEndMin).coerceAtMost(23 * 60 + 30)
+        val startRaw = if (so.has("windowStartMin")) (so.strictIntOrNull("windowStartMin") ?: return null) else def.windowStartMin
+        val endRaw = if (so.has("windowEndMin")) (so.strictIntOrNull("windowEndMin") ?: return null) else def.windowEndMin
+        val (start, end) = sanitizeWindow(startRaw, endRaw)
         val lat = if (so.has("lat")) so.optDouble("lat", Double.NaN).takeIf { it in -90.0..90.0 }?.let(::normalizeZero) else null
         val lon = if (so.has("lon")) so.optDouble("lon", Double.NaN).takeIf { it in -180.0..180.0 }?.let(::normalizeZero) else null
         val place = lat != null && lon != null
-        val minReminderMl = so.strictInt("minReminderMl", def.minReminderMl).takeIf { it in 50..500 } ?: def.minReminderMl
-        val maxReminderMl = so.strictInt("maxReminderMl", def.maxReminderMl).takeIf { it in 100..2000 } ?: def.maxReminderMl
+        val minReminderMl = so.strictIntSetting("minReminderMl", def.minReminderMl) { it in 50..500 } ?: return null
+        val maxReminderMl = so.strictIntSetting("maxReminderMl", def.maxReminderMl) { it in 100..2000 } ?: return null
         val settings = def.copy(
-            weightKg = so.strictInt("weightKg", def.weightKg).takeIf { it in MIN_WEIGHT_KG..MAX_WEIGHT_KG } ?: def.weightKg,
+            weightKg = so.strictIntSetting("weightKg", def.weightKg) { it in MIN_WEIGHT_KG..MAX_WEIGHT_KG } ?: return null,
             enableBeverages = so.optBoolean("enableBeverages", def.enableBeverages),
             activity = so.optStringOrNull("activity")?.let { runCatching { Activity.valueOf(it) }.getOrNull() } ?: def.activity,
-            cupMl = so.strictInt("cupMl", def.cupMl).takeIf(::isValidCupMl) ?: def.cupMl,
+            cupMl = so.strictIntSetting("cupMl", def.cupMl, ::isValidCupMl) ?: return null,
             windowStartMin = start,
             windowEndMin = end,
             useActivity = so.optBoolean("useActivity", def.useActivity),
             useWeather = so.optBoolean("useWeather", def.useWeather),
-            goalOverrideMl = if (so.has("goalOverrideMl")) so.strictIntOrNull("goalOverrideMl")?.takeIf { it in MIN_MANUAL_GOAL_ML..MAX_MANUAL_GOAL_ML } else null,
+            goalOverrideMl = if (so.has("goalOverrideMl")) {
+                val raw = so.strictIntOrNull("goalOverrideMl") ?: return null
+                raw.takeIf { it in MIN_MANUAL_GOAL_ML..MAX_MANUAL_GOAL_ML }
+            } else null,
             city = if (place) so.optStringOrNull("city")?.takeIf { it.isNotBlank() }?.take(100) else null,
             lat = if (place) lat else null,
             lon = if (place) lon else null,
             name = so.optStringOrNull("name")?.take(30) ?: def.name,
-            themeMode = so.strictInt("themeMode", def.themeMode).takeIf { it in 0..2 } ?: def.themeMode,
+            themeMode = so.strictIntSetting("themeMode", def.themeMode) { it in 0..2 } ?: return null,
             motionWater = so.optBoolean("motionWater", def.motionWater),
             dropletStyle = if (so.has("dropletStyle")) DropletStyle.fromId(so.optStringOrNull("dropletStyle")) else def.dropletStyle,
             remindersEnabled = so.optBoolean("remindersEnabled", def.remindersEnabled),
             language = so.optStringOrNull("language")?.takeIf { it == "" || it == "tr" || it == "en" } ?: def.language,
-            unit = so.strictInt("unit", def.unit).takeIf { it in 0..1 } ?: def.unit,
+            unit = so.strictIntSetting("unit", def.unit) { it in 0..1 } ?: return null,
             cupPresets = if (so.has("cupPresets")) parseCupPresets(so.optStringOrNull("cupPresets")) else def.cupPresets,
             statusNotificationEnabled = so.optBoolean("statusNotificationEnabled", def.statusNotificationEnabled),
             weatherNotificationEnabled = so.optBoolean("weatherNotificationEnabled", def.weatherNotificationEnabled),
             preferExactAlarm = so.optBoolean("preferExactAlarm", def.preferExactAlarm),
-            customReminderIntervalMin = if (so.has("customReminderIntervalMin")) so.strictIntOrNull("customReminderIntervalMin")?.takeIf { it in 15..240 } else null,
-            stopBeforeBedMin = so.strictInt("stopBeforeBedMin", def.stopBeforeBedMin).takeIf { it in 0..240 } ?: def.stopBeforeBedMin,
-            notifSecondActionMl = so.strictInt("notifSecondActionMl", def.notifSecondActionMl).takeIf(::isValidCupMl) ?: def.notifSecondActionMl,
+            customReminderIntervalMin = if (so.has("customReminderIntervalMin")) {
+                val raw = so.strictIntOrNull("customReminderIntervalMin") ?: return null
+                raw.takeIf { it in 15..240 }
+            } else null,
+            stopBeforeBedMin = so.strictIntSetting("stopBeforeBedMin", def.stopBeforeBedMin) { it in 0..240 } ?: return null,
+            notifSecondActionMl = so.strictIntSetting("notifSecondActionMl", def.notifSecondActionMl, ::isValidCupMl) ?: return null,
             widgetQuickAmounts = if (so.has("widgetQuickAmounts")) parseWidgetAmounts(so.optStringOrNull("widgetQuickAmounts")) else def.widgetQuickAmounts,
             tileToastEnabled = so.optBoolean("tileToastEnabled", def.tileToastEnabled),
-            mlPerKg = so.strictInt("mlPerKg", def.mlPerKg).takeIf { it in 15..50 } ?: def.mlPerKg,
-            minGoalMl = so.strictInt("minGoalMl", def.minGoalMl).takeIf { it in 500..3000 } ?: def.minGoalMl,
-            goalWarnMl = so.strictInt("goalWarnMl", def.goalWarnMl).takeIf { it in 2000..8000 } ?: def.goalWarnMl,
-            paceToleranceMl = so.strictInt("paceToleranceMl", def.paceToleranceMl).takeIf { it in 0..500 } ?: def.paceToleranceMl,
+            mlPerKg = so.strictIntSetting("mlPerKg", def.mlPerKg) { it in 15..50 } ?: return null,
+            minGoalMl = so.strictIntSetting("minGoalMl", def.minGoalMl) { it in 500..3000 } ?: return null,
+            goalWarnMl = so.strictIntSetting("goalWarnMl", def.goalWarnMl) { it in 2000..8000 } ?: return null,
+            paceToleranceMl = so.strictIntSetting("paceToleranceMl", def.paceToleranceMl) { it in 0..500 } ?: return null,
             waterWaveAnimation = so.optBoolean("waterWaveAnimation", def.waterWaveAnimation),
             showOverflowEffect = so.optBoolean("showOverflowEffect", def.showOverflowEffect),
             showHints = so.optBoolean("showHints", def.showHints),
-            undoBannerMs = so.strictInt("undoBannerMs", def.undoBannerMs).takeIf { it in 1000..10000 } ?: def.undoBannerMs,
-            defaultStatsDays = so.strictInt("defaultStatsDays", def.defaultStatsDays).takeIf { it == 7 || it == 30 } ?: def.defaultStatsDays,
-            historyDays = so.strictInt("historyDays", def.historyDays).takeIf { it in 7..365 } ?: def.historyDays,
-            streakWindowDays = so.strictInt("streakWindowDays", def.streakWindowDays).takeIf { it in 30..365 } ?: def.streakWindowDays,
+            undoBannerMs = so.strictIntSetting("undoBannerMs", def.undoBannerMs) { it in 1000..10000 } ?: return null,
+            defaultStatsDays = so.strictIntSetting("defaultStatsDays", def.defaultStatsDays) { it == 7 || it == 30 } ?: return null,
+            historyDays = so.strictIntSetting("historyDays", def.historyDays) { it in 7..365 } ?: return null,
+            streakWindowDays = so.strictIntSetting("streakWindowDays", def.streakWindowDays) { it in 30..365 } ?: return null,
             minReminderMl = minReminderMl,
             maxReminderMl = maxReminderMl.coerceAtLeast(minReminderMl),
-            maxHints = so.strictInt("maxHints", def.maxHints).takeIf { it in 1..10 } ?: def.maxHints,
-            networkTimeoutSec = so.strictInt("networkTimeoutSec", def.networkTimeoutSec).takeIf { it in 3..30 } ?: def.networkTimeoutSec,
-            backgroundWeatherTimeoutSec = so.strictInt("backgroundWeatherTimeoutSec", def.backgroundWeatherTimeoutSec).takeIf { it in 3..30 } ?: def.backgroundWeatherTimeoutSec,
+            maxHints = so.strictIntSetting("maxHints", def.maxHints) { it in 1..10 } ?: return null,
+            networkTimeoutSec = so.strictIntSetting("networkTimeoutSec", def.networkTimeoutSec) { it in 3..30 } ?: return null,
+            backgroundWeatherTimeoutSec = so.strictIntSetting("backgroundWeatherTimeoutSec", def.backgroundWeatherTimeoutSec) { it in 3..30 } ?: return null,
             onboarded = true,
         )
         val intakes = mutableListOf<Intake>()

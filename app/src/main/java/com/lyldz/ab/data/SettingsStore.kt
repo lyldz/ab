@@ -57,6 +57,16 @@ fun encodeWidgetAmounts(amounts: List<Int>): String =
 /** IEEE-754 `-0.0` değerini kanonik `+0.0`'a çevirir. */
 internal fun normalizeZero(v: Double): Double = if (v == 0.0) 0.0 else v
 
+internal const val DEFAULT_WINDOW_END_MIN = 20 * 60
+
+/** Pencereyi kanonik sınırlara sabitler: start 0..1350, end (start+60)..1410. */
+internal fun sanitizeWindow(start: Int, end: Int): Pair<Int, Int> {
+    val safeStart = start.coerceIn(0, 22 * 60 + 30)
+    val safeEnd = if (end in (safeStart + 60)..(23 * 60 + 30)) end
+    else maxOf(safeStart + 60, DEFAULT_WINDOW_END_MIN).coerceAtMost(23 * 60 + 30)
+    return safeStart to safeEnd
+}
+
 data class Settings(
     val weightKg: Int = 70,
     /** İçecek türü seçimi Home/Cup/Edit arayüzünde gösterilsin mi. */
@@ -66,7 +76,7 @@ data class Settings(
     /** Kalkış saati: hatırlatmalar bu dakikadan başlar. */
     val windowStartMin: Int = 6 * 60 + 30,
     /** Su içmenin sonu = yatış − stopBeforeBedMin; yatış arayüzde gösterilir. */
-    val windowEndMin: Int = 20 * 60,
+    val windowEndMin: Int = DEFAULT_WINDOW_END_MIN,
     val useActivity: Boolean = true,
     val useWeather: Boolean = true,
     val goalOverrideMl: Int? = null,
@@ -165,8 +175,7 @@ data class Settings(
     /** Tüm alanları geçerli sınırlara sabitleyen güvenli kopya. */
     fun sanitized(): Settings {
         val def = Settings()
-        val start = windowStartMin.coerceIn(0, 22 * 60 + 30)
-        val end = if (windowEndMin in (start + 60)..(23 * 60 + 30)) windowEndMin else maxOf(start + 60, def.windowEndMin).coerceAtMost(23 * 60 + 30)
+        val (start, end) = sanitizeWindow(windowStartMin, windowEndMin)
         return copy(
             weightKg = weightKg.takeIf { it in MIN_WEIGHT_KG..MAX_WEIGHT_KG } ?: def.weightKg,
             cupMl = cupMl.takeIf(::isValidCupMl) ?: def.cupMl,
@@ -283,8 +292,9 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setTemperature(tempC: Double, day: String) {
         if (!tempC.isFinite()) return
+        val safeTemp = normalizeZero(tempC)
         context.store.edit {
-            it[TEMP] = tempC
+            it[TEMP] = safeTemp
             it[TEMP_DAY] = day
         }
     }
