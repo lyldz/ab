@@ -1,6 +1,11 @@
 package com.lyldz.ab.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lyldz.ab.core.Activity
@@ -217,5 +222,44 @@ class SettingsStoreTest {
         assertEquals(365, safe.streakWindowDays)
         assertTrue(safe.goalMl(LocalDate.now()) >= 500)
         assertTrue(safe.reminderIntervalMin() >= 1)
+    }
+
+    @Test fun corruptedPreferencesAreSanitizedOnRead() {
+        val store = SettingsStore(ApplicationProvider.getApplicationContext<Context>())
+        val raw = emptyPreferences().toMutablePreferences().apply {
+            this[intPreferencesKey("window_start_min")] = 5000
+            this[intPreferencesKey("window_end_min")] = 0
+            this[doublePreferencesKey("lat")] = -0.0
+            this[doublePreferencesKey("lon")] = 500.0
+            this[doublePreferencesKey("temp_c")] = -0.0
+            this[intPreferencesKey("cup_ml")] = 5
+            this[intPreferencesKey("min_reminder_ml")] = 400
+            this[intPreferencesKey("max_reminder_ml")] = 100
+            this[intPreferencesKey("long_press_hints")] = 99
+            this[stringPreferencesKey("city")] = "   "
+            this[stringPreferencesKey("name")] = "A".repeat(50)
+            this[booleanPreferencesKey("onboarded")] = true
+        }
+        val s = with(store) { raw.toSettings() }
+        assertEquals(1350, s.windowStartMin)
+        assertEquals(1410, s.windowEndMin)
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(s.lat!!))
+        assertNull(s.lon)
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(s.tempC!!))
+        assertEquals(200, s.cupMl)
+        assertEquals(400, s.minReminderMl)
+        assertEquals(400, s.maxReminderMl)
+        assertEquals(10, s.longPressHints)
+        assertNull(s.city)
+        assertEquals(30, s.name.length)
+        assertTrue(s.onboarded)
+    }
+
+    @Test fun setTemperatureNormalizesNegativeZero() = runBlocking {
+        val store = SettingsStore(ApplicationProvider.getApplicationContext<Context>())
+        store.setTemperature(-0.0, "2026-12-29")
+        val s = store.flow.first()
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(s.tempC!!))
+        assertEquals("2026-12-29", s.tempDay)
     }
 }

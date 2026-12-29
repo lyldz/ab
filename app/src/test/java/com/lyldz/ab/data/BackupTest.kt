@@ -2,6 +2,7 @@ package com.lyldz.ab.data
 
 import com.lyldz.ab.core.Activity
 import com.lyldz.ab.ui.DropletStyle
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -51,8 +52,8 @@ class BackupTest {
         val def = Settings()
         assertEquals(def.weightKg, d.settings.weightKg)
         assertEquals(def.cupMl, d.settings.cupMl)
-        assertEquals(def.windowStartMin, d.settings.windowStartMin) // pencere < 60 dk: varsayılan
-        assertEquals(def.windowEndMin, d.settings.windowEndMin)
+        assertEquals(900, d.settings.windowStartMin) // pencere < 60 dk: sanitized ile aynı kanonik 900..1200
+        assertEquals(1200, d.settings.windowEndMin)
         assertNull(d.settings.goalOverrideMl)
         assertEquals(def.themeMode, d.settings.themeMode)
         assertEquals(def.activity, d.settings.activity)
@@ -76,5 +77,136 @@ class BackupTest {
         val oversized = ByteArrayInputStream(bytes + ByteArray(8) { ' '.code.toByte() })
         assertNull(Backup.read(oversized, bytes.size))
         assertEquals(7, oversized.available())
+    }
+
+    @Test fun nonIntegerSchemaRowAndGoalValuesRejectWholeBackup() {
+        val invalid = listOf(
+            """{"format":"ab-backup","version":1.9,"intakes":[],"goals":[]}""",
+            """{"format":"ab-backup","version":1.0,"intakes":[],"goals":[]}""",
+            """{"format":"ab-backup","version":1.5,"intakes":[],"goals":[]}""",
+            """{"format":"ab-backup","version":"1","intakes":[],"goals":[]}""",
+            """{"format":"ab-backup","version":true,"intakes":[],"goals":[]}""",
+            """{"format":"ab-backup","version":null,"intakes":[],"goals":[]}""",
+            """{"format":"ab-backup","version":2,"intakes":[],"goals":[]}""",
+            """{"format":"ab-backup","version":0,"intakes":[],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[{"at":1.5,"ml":200.9}],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[{"at":1.0,"ml":200}],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[{"at":"1","ml":200}],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[{"at":1,"ml":"200"}],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[{"at":1,"ml":true}],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[{"at":null,"ml":200}],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[{"at":1,"ml":200,"src":1.5}],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[{"at":1,"ml":200,"beverage":"1"}],"goals":[]}""",
+            """{"format":"ab-backup","version":1,"intakes":[],"goals":[{"day":"2026-01-01","goal":2500.5}]}""",
+            """{"format":"ab-backup","version":1,"intakes":[],"goals":[{"day":"2026-01-01","goal":"2500"}]}""",
+            """{"format":"ab-backup","version":1,"intakes":[],"goals":[{"day":"2026-01-01","goal":null}]}""",
+            """{"format":"ab-backup","version":1,"intakes":[],"goals":[{"day":"2026-01-01","goal":true}]}""",
+        )
+        for (json in invalid) assertNull(json, Backup.parse(json))
+
+        val valid = Backup.parse(
+            """{"format":"ab-backup","version":1,"intakes":[{"at":7,"ml":300,"src":3,"beverage":2}],"goals":[{"day":"2026-01-02","goal":2500}]}""",
+        )!!
+        assertEquals(listOf(Triple(7L, 300, 3)), valid.intakes.map { Triple(it.atMs, it.ml, it.source) })
+        assertEquals(2, valid.intakes.single().beverage)
+        assertEquals(listOf(DayGoal("2026-01-02", 2500)), valid.goals)
+    }
+
+    @Test fun nonIntegerSettingIntegersRejectWholeBackupForEveryField() {
+        val sentinels = mapOf(
+            "weightKg" to 82,
+            "cupMl" to 250,
+            "windowStartMin" to 420,
+            "windowEndMin" to 1300,
+            "goalOverrideMl" to 3000,
+            "themeMode" to 1,
+            "unit" to 1,
+            "customReminderIntervalMin" to 45,
+            "stopBeforeBedMin" to 90,
+            "notifSecondActionMl" to 750,
+            "mlPerKg" to 30,
+            "minGoalMl" to 1800,
+            "goalWarnMl" to 6000,
+            "paceToleranceMl" to 80,
+            "undoBannerMs" to 3000,
+            "defaultStatsDays" to 30,
+            "historyDays" to 60,
+            "streakWindowDays" to 120,
+            "minReminderMl" to 250,
+            "maxReminderMl" to 700,
+            "maxHints" to 5,
+            "networkTimeoutSec" to 20,
+            "backgroundWeatherTimeoutSec" to 9,
+        )
+        for ((field, sentinel) in sentinels) {
+            for (bad in listOf("$sentinel.9", "$sentinel.0", "1e2", "\"$sentinel\"", "true", "null")) {
+                val json = """{"format":"ab-backup","version":1,"settings":{"$field":$bad},"intakes":[],"goals":[]}"""
+                assertNull("$field=$bad must reject the whole backup", Backup.parse(json))
+            }
+        }
+    }
+
+    @Test fun missingSettingIntegersKeepDefaultsAndOutOfRangeIntegersFallBack() {
+        val defaults = Backup.parse("""{"format":"ab-backup","version":1}""")!!.settings
+        assertEquals(defaults, Backup.parse("""{"format":"ab-backup","version":1,"settings":{}}""")!!.settings)
+        val rangeInvalid = Backup.parse(
+            """{"format":"ab-backup","version":1,"settings":{"weightKg":999,"cupMl":5,"goalOverrideMl":12,"customReminderIntervalMin":5,"themeMode":9,"unit":9,"stopBeforeBedMin":500,"notifSecondActionMl":99999,"mlPerKg":0,"minGoalMl":0,"goalWarnMl":0,"paceToleranceMl":-5,"undoBannerMs":0,"defaultStatsDays":999,"historyDays":0,"streakWindowDays":9999,"minReminderMl":0,"maxReminderMl":-5,"maxHints":999,"networkTimeoutSec":0,"backgroundWeatherTimeoutSec":100},"intakes":[],"goals":[]}""",
+        )!!.settings
+        assertEquals(defaults, rangeInvalid)
+        val window = Backup.parse(
+            """{"format":"ab-backup","version":1,"settings":{"windowStartMin":5000,"windowEndMin":0},"intakes":[],"goals":[]}""",
+        )!!.settings
+        assertEquals(1350, window.windowStartMin)
+        assertEquals(1410, window.windowEndMin)
+    }
+
+    @Test fun windowBoundsAreCanonicalLikeSettingsSanitized() {
+        val cases = listOf(
+            0 to 1411, 0 to 1200, 390 to 910, 900 to 910, 1350 to 1410, 1380 to 1440,
+            -100 to 1500, 1441 to 1500,
+        )
+        for ((start, end) in cases) {
+            val json = """{"format":"ab-backup","version":1,"settings":{"windowStartMin":$start,"windowEndMin":$end},"intakes":[],"goals":[]}"""
+            val parsed = Backup.parse(json)!!.settings
+            val expected = Settings(windowStartMin = start, windowEndMin = end).sanitized()
+            assertEquals("start=$start", expected.windowStartMin, parsed.windowStartMin)
+            assertEquals("end=$end", expected.windowEndMin, parsed.windowEndMin)
+        }
+    }
+
+    @Test fun maxReminderNeverFallsBelowMinInBackup() {
+        val s = Backup.parse("""{"format":"ab-backup","version":1,"settings":{"minReminderMl":101,"maxReminderMl":100},"intakes":[],"goals":[]}""")!!.settings
+        assertEquals(101, s.minReminderMl)
+        assertEquals(101, s.maxReminderMl)
+        val s2 = Backup.parse("""{"format":"ab-backup","version":1,"settings":{"minReminderMl":400,"maxReminderMl":150},"intakes":[],"goals":[]}""")!!.settings
+        assertEquals(400, s2.minReminderMl)
+        assertEquals(400, s2.maxReminderMl)
+    }
+
+    @Test fun backupNormalizesNegativeZeroCoordinates() {
+        val d = Backup.parse("""{"format":"ab-backup","version":1,"settings":{"lat":-0.0,"lon":-0.0},"intakes":[],"goals":[]}""")!!
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(d.settings.lat!!))
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(d.settings.lon!!))
+    }
+
+    @Test fun jsonNullStringFieldsDoNotBecomeLiteralNull() {
+        val keys = listOf("name", "city", "activity", "language", "dropletStyle", "cupPresets", "widgetQuickAmounts", "day")
+        val nulls = JSONObject(keys.joinToString(",", prefix = "{", postfix = "}") { "\"$it\":null" })
+        for (key in keys) assertNull(key, nulls.optStringOrNull(key))
+        assertEquals("null", JSONObject("""{"name":"null"}""").optStringOrNull("name"))
+
+        val d = Backup.parse(
+            """{"format":"ab-backup","version":1,"settings":{"name":null,"city":null,"activity":null,"language":null,"dropletStyle":null,"cupPresets":null,"widgetQuickAmounts":null},"intakes":[],"goals":[]}""",
+        )!!.settings
+        assertEquals("", d.name)
+        assertNull(d.city)
+        assertEquals(Activity.NONE, d.activity)
+        assertEquals("", d.language)
+        assertEquals(DropletStyle.CLUSTER, d.dropletStyle)
+        assertEquals(DEFAULT_CUP_PRESETS, d.cupPresets)
+        assertEquals(DEFAULT_WIDGET_AMOUNTS, d.widgetQuickAmounts)
+
+        val g = Backup.parse("""{"format":"ab-backup","version":1,"intakes":[],"goals":[{"day":null,"goal":2500}]}""")!!
+        assertTrue(g.goals.isEmpty())
     }
 }

@@ -27,10 +27,12 @@ fun isValidCupMl(ml: Int): Boolean = ml in MIN_CUP_ML..MAX_CUP_ML
 /** Günlük üst sınır: o günün hedefinin 2 katı, en çok 8000 ml (docs/DECISIONS.md). */
 const val MAX_DAILY_CAP_ML = 8000
 
-fun dailyCapMl(goalMl: Int): Int = minOf(goalMl.coerceAtLeast(0) * 2, MAX_DAILY_CAP_ML)
+fun dailyCapMl(goalMl: Int): Int =
+    minOf(goalMl.coerceAtLeast(0).toLong() * 2L, MAX_DAILY_CAP_ML.toLong()).toInt()
 
 /** Kısmi ekleme yok: günün toplamı [capMl]'yi aşacaksa false. */
-fun canAdd(drankMl: Int, addMl: Int, capMl: Int): Boolean = drankMl + addMl <= capMl
+fun canAdd(drankMl: Int, addMl: Int, capMl: Int): Boolean =
+    drankMl.toLong() + addMl.toLong() <= capMl.toLong()
 
 /** Uyku kalitesi için su içme, yatıştan bu kadar dakika önce biter: pencere = kalkış → yatış − 2 saat. */
 const val STOP_BEFORE_BED_MIN = 120
@@ -113,10 +115,10 @@ fun nextPlan(
     val next = max(anchor + intervalMin, nowMin)
     if (next >= windowEndMin) return null
     val slots = (windowEndMin - 1 - next) / intervalMin + 1
-    val rounded = (remainingMl.toDouble() / slots / REMINDER_STEP_ML).roundToInt() * REMINDER_STEP_ML
-    val lo = minReminderMl.coerceAtLeast(1)
-    val hi = maxReminderMl.coerceAtLeast(lo)
-    val amount = rounded.coerceIn(lo, hi).coerceAtMost(remainingMl)
+    val rounded = (remainingMl.toDouble() / slots / REMINDER_STEP_ML).roundToInt().toLong() * REMINDER_STEP_ML.toLong()
+    val lo = minReminderMl.coerceAtLeast(1).toLong()
+    val hi = maxReminderMl.toLong().coerceAtLeast(lo)
+    val amount = rounded.coerceIn(lo, hi).coerceAtMost(remainingMl.toLong()).toInt()
     return Plan(next, intervalMin, amount)
 }
 
@@ -132,4 +134,8 @@ fun paceMl(goalMl: Int, startMin: Int, endMin: Int, atMin: Int): Int {
 }
 
 /** Ekranda 10 ml'ye yuvarlanmış fark (küçük sapmalar rahatsız etmesin). */
-fun roundTo10(ml: Int): Int = if (ml >= 0) ((ml + 5) / 10) * 10 else -(((-ml) + 5) / 10) * 10
+fun roundTo10(ml: Int): Int {
+    val v = ml.toLong()
+    val rounded = if (v >= 0) ((v + 5) / 10) * 10 else -(((-v) + 5) / 10) * 10
+    return rounded.coerceIn(-2_147_483_640L, 2_147_483_640L).toInt()
+}

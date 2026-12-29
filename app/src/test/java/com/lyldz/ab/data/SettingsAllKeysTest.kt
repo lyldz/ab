@@ -74,6 +74,22 @@ class SettingsAllKeysTest {
         assertEquals(400, s.maxReminderMl)
     }
 
+    @Test fun sanitizedNormalizesNegativeZeroLatLonTempC() {
+        val s = Settings(lat = -0.0, lon = -0.0, tempC = -0.0).sanitized()
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(s.lat!!))
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(s.lon!!))
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(s.tempC!!))
+        assertEquals(0.0, s.lat!!, 0.0)
+        assertEquals(0.0, s.lon!!, 0.0)
+        assertEquals(0.0, s.tempC!!, 0.0)
+        // negatif sıfır olmayan değerler korunur
+        val other = Settings(lat = -1.5, lon = 1.5, tempC = -2.5).sanitized()
+        assertEquals(-1.5, other.lat!!, 0.0)
+        assertEquals(1.5, other.lon!!, 0.0)
+        assertEquals(-2.5, other.tempC!!, 0.0)
+        assertEquals(Settings(lat = -0.0, lon = -0.0, tempC = -0.0).sanitized(), s)
+    }
+
     private val booleans: List<Pair<String, (Settings, Boolean) -> Settings>> = listOf(
         "useActivity" to { s, v -> s.copy(useActivity = v) },
         "useWeather" to { s, v -> s.copy(useWeather = v) },
@@ -130,7 +146,7 @@ class SettingsAllKeysTest {
     }
 
     @Test fun badBackupValuesFallBackToDefaultsWithoutCrashing() {
-        val bad = """{"format":"ab-backup","version":1,"settings":{"minReminderMl":0,"maxReminderMl":-5,"maxHints":999,"networkTimeoutSec":"x","backgroundWeatherTimeoutSec":1e12,"dropletStyle":"bogus"},"intakes":[],"goals":[]}"""
+        val bad = """{"format":"ab-backup","version":1,"settings":{"minReminderMl":0,"maxReminderMl":-5,"maxHints":999,"networkTimeoutSec":0,"backgroundWeatherTimeoutSec":100,"dropletStyle":"bogus"},"intakes":[],"goals":[]}"""
         val o = Backup.parse(bad)
         assertNotNull(o)
         val s = o!!.settings
