@@ -179,4 +179,37 @@ class HydrationTest {
         assertEquals(false, canAdd(4000, 1, 4000))
         assertEquals(false, canAdd(7999, 2, 8000))
     }
+
+    @Test fun dailyCapExtremeGoalDoesNotOverflow() {
+        assertEquals(8000, dailyCapMl(1_073_741_824))
+        assertEquals(8000, dailyCapMl(Int.MAX_VALUE))
+        assertEquals(0, dailyCapMl(Int.MIN_VALUE))
+        assertEquals(0, dailyCapMl(-1))
+    }
+
+    @Test fun canAddExtremeSumDoesNotOverflow() {
+        assertEquals(false, canAdd(Int.MAX_VALUE, 1, 0))
+        assertEquals(false, canAdd(Int.MAX_VALUE, 1, 8000))
+        assertEquals(false, canAdd(Int.MAX_VALUE - 1, 2, 8000))
+        assertEquals(true, canAdd(Int.MAX_VALUE - 1, 1, Int.MAX_VALUE))
+    }
+
+    @Test fun roundTo10NearIntBoundsKeepsSignAndNearestTen() {
+        assertEquals(2_147_483_640, roundTo10(2_147_483_643))
+        assertEquals(2_147_483_640, roundTo10(2_147_483_642))
+        assertEquals(Int.MAX_VALUE, roundTo10(Int.MAX_VALUE))
+        assertEquals(-2_147_483_640, roundTo10(-2_147_483_642))
+        assertEquals(-2_147_483_640, roundTo10(-2_147_483_643))
+        assertEquals(Int.MIN_VALUE, roundTo10(Int.MIN_VALUE))
+        assertEquals(-10, roundTo10(-5))
+        assertEquals(0, roundTo10(-4))
+        assertEquals(10, roundTo10(5))
+    }
+
+    @Test fun nextPlanExtremeGoalDoesNotOverflowReminderAmount() {
+        assertEquals(500, nextPlan(1000, 360, 1080, 2_147_483_625, 0, 60, 1000)!!.amountMl)
+        assertEquals(500, nextPlan(1000, 360, 1080, 2_147_483_640, 0, 60, 1000)!!.amountMl)
+        assertEquals(500, nextPlan(1000, 360, 1080, Int.MAX_VALUE, 0, 60, 1000)!!.amountMl)
+        assertEquals(500, nextPlan(1000, 360, 1080, 1_073_741_824, 0, 60, 1000)!!.amountMl)
+    }
 }

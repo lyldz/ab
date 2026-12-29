@@ -283,4 +283,52 @@ class AbRepositoryTest {
         assertEquals(LocalDate.of(2026, 12, 12), istanbulDay)
         assertEquals(LocalDate.of(2026, 12, 11), utcDay)
     }
+
+    @Test
+    fun addIntakeSanitizesSourceAndBeverageRanges() = runBlocking {
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true))
+        val start = dayBoundsMs(LocalDate.now(zone), zone).first
+        val t1 = start + 1 * 3600_000L
+        val t2 = start + 2 * 3600_000L
+        val t3 = start + 3 * 3600_000L
+        val t4 = start + 4 * 3600_000L
+        val t5 = start + 5 * 3600_000L
+        repo.addIntake(10, source = -1, atMs = t1, beverage = BEVERAGE_TEA)
+        repo.addIntake(10, source = 4, atMs = t2, beverage = BEVERAGE_SPARKLING)
+        repo.addIntake(10, source = SOURCE_TILE, atMs = t3, beverage = -5)
+        repo.addIntake(10, source = SOURCE_WIDGET, atMs = t4, beverage = 99)
+        repo.addIntake(10, source = SOURCE_TILE, atMs = t5, beverage = BEVERAGE_SPARKLING)
+        val byAt = db.intake().all().associateBy { it.atMs }
+        assertEquals(SOURCE_APP, byAt[t1]!!.source)
+        assertEquals(BEVERAGE_TEA, byAt[t1]!!.beverage)
+        assertEquals(SOURCE_APP, byAt[t2]!!.source)
+        assertEquals(BEVERAGE_SPARKLING, byAt[t2]!!.beverage)
+        assertEquals(SOURCE_TILE, byAt[t3]!!.source)
+        assertEquals(BEVERAGE_WATER, byAt[t3]!!.beverage)
+        assertEquals(SOURCE_WIDGET, byAt[t4]!!.source)
+        assertEquals(BEVERAGE_WATER, byAt[t4]!!.beverage)
+        assertEquals(SOURCE_TILE, byAt[t5]!!.source)
+        assertEquals(BEVERAGE_SPARKLING, byAt[t5]!!.beverage)
+    }
+
+    @Test
+    fun restoreIntakeSanitizesSourceAndBeverageRanges() = runBlocking {
+        repo.saveSettings(Settings(weightKg = 70, onboarded = true))
+        val start = dayBoundsMs(LocalDate.now(zone), zone).first
+        val atMs = start + 1 * 3600_000L
+        val id = repo.addIntake(100, source = SOURCE_APP, atMs = atMs, beverage = BEVERAGE_WATER)
+        val original = requireNotNull(db.intake().byId(id))
+
+        repo.deleteIntake(id)
+        assertEquals(WriteResult.OK, repo.restoreIntake(original.copy(source = 99, beverage = -5)))
+        val restored = requireNotNull(db.intake().byId(id))
+        assertEquals(SOURCE_APP, restored.source)
+        assertEquals(BEVERAGE_WATER, restored.beverage)
+
+        repo.deleteIntake(id)
+        assertEquals(WriteResult.OK, repo.restoreIntake(original.copy(source = SOURCE_TILE, beverage = BEVERAGE_COFFEE)))
+        val restoredValid = requireNotNull(db.intake().byId(id))
+        assertEquals(SOURCE_TILE, restoredValid.source)
+        assertEquals(BEVERAGE_COFFEE, restoredValid.beverage)
+    }
 }

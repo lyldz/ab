@@ -54,6 +54,9 @@ fun parseWidgetAmounts(raw: String?): List<Int> {
 fun encodeWidgetAmounts(amounts: List<Int>): String =
     amounts.filter(::isValidCupMl).distinct().sorted().take(3).ifEmpty { DEFAULT_WIDGET_AMOUNTS }.joinToString(",")
 
+/** IEEE-754 `-0.0` değerini kanonik `+0.0`'a çevirir. */
+internal fun normalizeZero(v: Double): Double = if (v == 0.0) 0.0 else v
+
 data class Settings(
     val weightKg: Int = 70,
     /** İçecek türü seçimi Home/Cup/Edit arayüzünde gösterilsin mi. */
@@ -171,9 +174,9 @@ data class Settings(
             windowEndMin = end,
             goalOverrideMl = goalOverrideMl?.takeIf { it in MIN_MANUAL_GOAL_ML..MAX_MANUAL_GOAL_ML },
             city = city?.takeIf { it.isNotBlank() }?.take(100),
-            lat = lat?.takeIf { it.isFinite() && it in -90.0..90.0 },
-            lon = lon?.takeIf { it.isFinite() && it in -180.0..180.0 },
-            tempC = tempC?.takeIf { it.isFinite() },
+            lat = lat?.takeIf { it.isFinite() && it in -90.0..90.0 }?.let(::normalizeZero),
+            lon = lon?.takeIf { it.isFinite() && it in -180.0..180.0 }?.let(::normalizeZero),
+            tempC = tempC?.takeIf { it.isFinite() }?.let(::normalizeZero),
             name = name.take(30),
             themeMode = themeMode.takeIf { it in 0..2 } ?: def.themeMode,
             language = language.takeIf { it == "" || it == "tr" || it == "en" } ?: def.language,
@@ -293,7 +296,7 @@ class SettingsStore(private val context: Context) {
         if (v == null) remove(key) else this[key] = v
     }
 
-    private fun Preferences.toSettings(): Settings {
+    internal fun Preferences.toSettings(): Settings {
         val d = Settings()
         return Settings(
             weightKg = this[WEIGHT]?.takeIf { it in MIN_WEIGHT_KG..MAX_WEIGHT_KG } ?: d.weightKg,
@@ -345,7 +348,7 @@ class SettingsStore(private val context: Context) {
             maxHints = this[MAX_HINTS_KEY]?.takeIf { it in 1..10 } ?: d.maxHints,
             networkTimeoutSec = this[NETWORK_TIMEOUT]?.takeIf { it in 3..30 } ?: d.networkTimeoutSec,
             backgroundWeatherTimeoutSec = this[BG_WEATHER_TIMEOUT]?.takeIf { it in 3..30 } ?: d.backgroundWeatherTimeoutSec,
-        )
+        ).sanitized()
     }
 
     private companion object {

@@ -119,12 +119,13 @@ class AbRepository(
         beverage: Int = BEVERAGE_WATER,
     ): Long = writeLock.withLock {
         if (!isValidIntakeMl(ml)) return@withLock ADD_INVALID
+        val safeSource = source.takeIf { it in SOURCE_APP..SOURCE_TILE } ?: SOURCE_APP
         val safeBeverage = beverage.takeIf { it in BEVERAGE_WATER..BEVERAGE_SPARKLING } ?: BEVERAGE_WATER
         val currentZone = zone()
         val entryDay = Instant.ofEpochMilli(atMs).atZone(currentZone).toLocalDate()
         val (from, to) = dayBoundsMs(entryDay, currentZone)
         if (!canAdd(dao.sumInRange(from, to), ml, capMlForDay(entryDay))) return@withLock ADD_OVER_CAP
-        val id = dao.insert(Intake(atMs = atMs, ml = ml, source = source, beverage = safeBeverage))
+        val id = dao.insert(Intake(atMs = atMs, ml = ml, source = safeSource, beverage = safeBeverage))
         val today = LocalDate.now(currentZone)
         val goal = store.flow.first().goalMl(entryDay)
         if (entryDay == today) {
@@ -161,11 +162,15 @@ class AbRepository(
     suspend fun restoreIntake(e: Intake): WriteResult = writeLock.withLock {
         if (!isValidIntakeMl(e.ml)) return@withLock WriteResult.INVALID
         if (dao.byId(e.id) != null) return@withLock WriteResult.OK
+        val safe = e.copy(
+            source = e.source.takeIf { it in SOURCE_APP..SOURCE_TILE } ?: SOURCE_APP,
+            beverage = e.beverage.takeIf { it in BEVERAGE_WATER..BEVERAGE_SPARKLING } ?: BEVERAGE_WATER,
+        )
         val currentZone = zone()
-        val day = Instant.ofEpochMilli(e.atMs).atZone(currentZone).toLocalDate()
+        val day = Instant.ofEpochMilli(safe.atMs).atZone(currentZone).toLocalDate()
         val (from, to) = dayBoundsMs(day, currentZone)
-        if (!canAdd(dao.sumInRange(from, to), e.ml, capMlForDay(day))) return@withLock WriteResult.OVER_CAP
-        dao.insert(e)
+        if (!canAdd(dao.sumInRange(from, to), safe.ml, capMlForDay(day))) return@withLock WriteResult.OVER_CAP
+        dao.insert(safe)
         WriteResult.OK
     }
 
