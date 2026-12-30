@@ -125,6 +125,7 @@ private fun buildFrontWaveClipPath(
     frontAmpBasePx: Float,
     swayAmpPx: Float,
 ): Path? {
+    if (!shouldDrawOrbWater(level)) return null
     if (size.minDimension <= 0f) return null
     val c = Offset(size.width / 2f, size.height / 2f)
     val outer = size.minDimension / 2f
@@ -355,8 +356,10 @@ fun WaterOrb(
             val top = c.y - inner
             val bottom = c.y + inner
             clipPath(disc) {
-                run {
-                    val sy = orbWaterSurfaceY(c.y, inner, orbVisualWaterLevel(level))
+                val visualLevel = orbVisualWaterLevel(level)
+                // 0 ml / %0: kap tamamen kuru görünür; dalga, crest ve su maskesi çizilmez
+                if (shouldDrawOrbWater(level)) {
+                    val sy = orbWaterSurfaceY(c.y, inner, visualLevel)
                     val wide = inner * 1.15f
                     val sway = orbSwayOffset(swayPhase, waveGain, ORB_SWAY_AMPLITUDE_DP.dp.toPx())
                     fun crest(phase: Float, amp: Float, freq: Float) = Path().apply {
@@ -399,7 +402,7 @@ fun WaterOrb(
                     drawPath(buildWavePath(c, inner, sy, phaseB, 4.2.dp.toPx() * k, 1.0f, 4.dp.toPx(), sway), backBrush)
                     val frontAmp = 3.6.dp.toPx() * k
                     drawPath(buildWavePath(c, inner, sy, phaseA, frontAmp, 1.4f, 0f, sway), frontBrush)
-                    if (orbVisualWaterLevel(level) in 0.03f..0.97f) {
+                    if (visualLevel in 0.03f..0.97f) {
                         drawPath(
                             crest(phaseA, frontAmp, 1.4f),
                             Brush.horizontalGradient(

@@ -48,12 +48,23 @@ class WaterEffectsTest {
         assertFalse(shouldSpawnDroplet(motionEnabled = true, canAdd = true, hasCoordinates = false))
     }
 
-    @Test fun orbVisualWaterLevel_emptyShowsBaseAndKeepsRealLevels() {
-        assertEquals(EMPTY_ORB_BASE_LEVEL, orbVisualWaterLevel(0f), 0f)
-        assertEquals(EMPTY_ORB_BASE_LEVEL, orbVisualWaterLevel(-0.3f), 0f)
+    @Test fun orbVisualWaterLevel_emptyAndNegativeAreZeroAndKeepsRealLevels() {
+        assertEquals(0f, orbVisualWaterLevel(0f), 0f)
+        assertEquals(0f, orbVisualWaterLevel(-0.3f), 0f)
         assertEquals(0.5f, orbVisualWaterLevel(0.5f), 0f)
         assertEquals(1f, orbVisualWaterLevel(1f), 0f)
         assertEquals(1f, orbVisualWaterLevel(1.4f), 0f)
+    }
+
+    @Test fun shouldDrawOrbWater_onlyDrawsAboveEpsilon() {
+        assertFalse(shouldDrawOrbWater(0f))
+        assertFalse(shouldDrawOrbWater(-0.3f))
+        assertFalse(shouldDrawOrbWater(ORB_WATER_VISIBLE_EPSILON * 0.5f))
+        assertFalse(shouldDrawOrbWater(ORB_WATER_VISIBLE_EPSILON))
+        assertTrue(shouldDrawOrbWater(ORB_WATER_VISIBLE_EPSILON * 1.1f))
+        assertTrue(shouldDrawOrbWater(0.08f))
+        assertTrue(shouldDrawOrbWater(0.5f))
+        assertTrue(shouldDrawOrbWater(1f))
     }
 
     @Test fun orbSway_zeroGainIsFlat() {
