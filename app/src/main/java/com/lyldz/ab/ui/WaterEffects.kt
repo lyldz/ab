@@ -127,12 +127,16 @@ internal fun orbWaterSurfaceY(centerY: Float, innerRadius: Float, fraction: Floa
     return bottom - (bottom - top) * fraction.coerceIn(0f, 1f)
 }
 
-/** Boş (%0) halde küre dibinde görünen ince taban su seviyesi (yalnızca görsel; metinler 0 kalır). */
-internal const val EMPTY_ORB_BASE_LEVEL = 0.08f
+/** Su çizimi için görünürlük eşiği: bu değer ve altındaki seviyelerde kap tamamen boş/kuru görünür. */
+internal const val ORB_WATER_VISIBLE_EPSILON = 0.001f
 
-/** Çizimde kullanılan su seviyesi: gerçek doluluk korunur, boşken dibe ince bir taban su tabakası eklenir. */
+/** Çizimde kullanılan su seviyesi: gerçek doluluk korunur; 0 ve negatif değerler 0'a (tamamen boş) düşer. */
 internal fun orbVisualWaterLevel(level: Float): Float =
-    level.coerceIn(0f, 1f).coerceAtLeast(EMPTY_ORB_BASE_LEVEL)
+    level.coerceIn(0f, 1f)
+
+/** Boş (%0) halde kap tamamen kuru görünsün diye dalga, parıltı ve su maskesi yalnızca anlamlı su varken çizilir. */
+internal fun shouldDrawOrbWater(level: Float): Boolean =
+    level.isFinite() && level > ORB_WATER_VISIBLE_EPSILON
 
 /** Yavaş sarkaç sallanmasının anlık uç yüksekliği (px); [waveGain] 0 iken sıfır (düz, durgun yüzey). */
 internal fun orbSwayOffset(swayPhase: Float, waveGain: Float, amplitudePx: Float): Float =
